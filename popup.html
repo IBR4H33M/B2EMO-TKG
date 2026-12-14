@@ -64,7 +64,7 @@
           <ol>
             <li><strong>Sign in first:</strong> Log in to <code>starcineplex.com</code> in Chrome beforehand so seat lock &amp; checkout don't pause on login.</li>
             <li><strong>Target &amp; Date:</strong> Pick your movie, set <em>Earliest Show Date</em>, and set <em>Scheduled Drop Time</em> (e.g. 12:00 AM).</li>
-            <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>) and list preferred times (e.g. <code>7:00 PM, 3:45 PM</code>).</li>
+            <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>) and pick preferred timeslots from each venue's dropdown (falls back to any open timeslot at that venue if unavailable).</li>
             <li><strong>Max Ticket Price (৳):</strong> Set <em>Max ৳</em> per venue or <em>Global Max Ticket Price ৳</em> (e.g. <code>900</code>) to skip expensive Royal/VIP halls.</li>
             <li><strong>Seats, Orientation &amp; Zone:</strong> Pick seat count, orientation (<em>Adjacent</em> or <em>Clustered 2/3 rows</em>), and <em>Position Preference</em> on the 9-zone hall map.</li>
             <li><strong>Phone &amp; Payment:</strong> Enter your <em>Mobile Number</em> for e-ticket and pick <em>Bangla QR</em> or <em>Cards &amp; more</em>.</li>
@@ -161,13 +161,9 @@
   <main class="tab-panel" id="tab-venues">
     <div class="venues-toolbar">
       <div class="hint">
-        Priority order: <strong>Earliest Date</strong> &rarr; <strong>Top Venue</strong> &rarr; <strong>Listed Times</strong>.
-        Use <code>7:00 PM, 3:45 PM</code>, <code>19:00</code>, or <code>evening, afternoon</code>.
+        Priority order: <strong>Earliest Date</strong> &rarr; <strong>Top Venue</strong> &rarr; <strong>Selected Timeslots</strong>.
+        If selected times aren't available, any open timeslot at that venue is picked automatically as fallback.
       </div>
-      <label class="checkbox-row">
-        <input id="strictTimeMatch" type="checkbox" />
-        <span>Strict time match (skip venue if none of its listed times match)</span>
-      </label>
     </div>
     <div id="venueList" class="venue-list"></div>
   </main>

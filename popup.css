@@ -920,9 +920,65 @@ select:disabled {
   gap: 5px;
 }
 
-.venue-inputs input {
+.venue-inputs input,
+.venue-inputs select {
   padding: 2px 5px;
   font-size: 10.5px;
+}
+
+.venue-selected-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dotted var(--copper-600);
+}
+
+.slot-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--copper-100);
+  color: var(--maroon-900);
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--maroon-800);
+  border-bottom: 1px solid var(--maroon-800);
+  padding: 1px 5px;
+  font-size: 10px;
+}
+
+.slot-chip-num {
+  font-weight: 700;
+  color: var(--maroon-600);
+}
+
+.slot-chip-remove {
+  background: var(--copper-300);
+  color: var(--maroon-900);
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--maroon-900);
+  border-bottom: 1px solid var(--maroon-900);
+  width: 14px;
+  height: 13px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.slot-chip-remove:hover {
+  background: #b83b2e;
+  color: #ffffff;
+}
+
+.slot-empty-note {
+  font-size: 10px;
+  color: var(--maroon-700);
+  font-style: italic;
 }
 
 .callout {

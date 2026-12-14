@@ -1,4 +1,9 @@
-import { DEFAULT_CONFIG, DOOMSDAY_MOVIE } from "./lib/constants.js";
+import {
+  DEFAULT_CONFIG,
+  DOOMSDAY_MOVIE,
+  GENERAL_TIME_WINDOWS,
+  VENUE_SLOT_CATALOG
+} from "./lib/constants.js";
 
 let config = structuredClone(DEFAULT_CONFIG);
 let state = null;
@@ -84,8 +89,8 @@ function renderMovieOptions() {
   sel.innerHTML = "";
   const seen = new Set();
 
-  // Always include currently configured movie + Avengers: Doomsday
   const baseList = [];
+  baseList.push(DOOMSDAY_MOVIE, ...loadedMovies);
   if (config.movieId) {
     baseList.push({
       id: config.movieId,
@@ -95,11 +100,15 @@ function renderMovieOptions() {
       releaseDate: config.movieId === DOOMSDAY_MOVIE.id ? DOOMSDAY_MOVIE.releaseDate : ""
     });
   }
-  baseList.push(DOOMSDAY_MOVIE, ...loadedMovies);
 
+  const unique = [];
   for (const m of baseList) {
     if (!m || !m.id || seen.has(m.id)) continue;
     seen.add(m.id);
+    unique.push(m);
+  }
+
+  const createMovieOption = (m) => {
     const opt = document.createElement("option");
     opt.value = m.id;
     const tag = m.isNowShowing ? "Now Showing" : m.isUpcoming ? "Coming Soon" : "";
@@ -108,9 +117,116 @@ function renderMovieOptions() {
     opt.dataset.slug = m.slug || "";
     opt.dataset.title = m.title || "";
     opt.dataset.releaseDate = m.releaseDate ? String(m.releaseDate).slice(0, 10) : "";
-    sel.appendChild(opt);
+    return opt;
+  };
+
+  const upcomingList = unique.filter((m) => m.isUpcoming && !m.isNowShowing);
+  const nowShowingList = unique.filter((m) => m.isNowShowing);
+  const otherList = unique.filter((m) => !m.isNowShowing && !m.isUpcoming);
+
+  if (nowShowingList.length > 0 && upcomingList.length > 0) {
+    const soonGroup = document.createElement("optgroup");
+    soonGroup.label = `Coming Soon (${upcomingList.length})`;
+    upcomingList.forEach((m) => soonGroup.appendChild(createMovieOption(m)));
+    sel.appendChild(soonGroup);
+
+    const nowGroup = document.createElement("optgroup");
+    nowGroup.label = `Now Showing (${nowShowingList.length})`;
+    nowShowingList.forEach((m) => nowGroup.appendChild(createMovieOption(m)));
+    sel.appendChild(nowGroup);
+
+    otherList.forEach((m) => sel.appendChild(createMovieOption(m)));
+  } else {
+    unique.forEach((m) => sel.appendChild(createMovieOption(m)));
   }
+
   sel.value = config.movieId;
+}
+
+function formatClockLabelFallback(rawSpec) {
+  const clean = String(rawSpec || "").trim();
+  const [timePart, catPart] = clean.split("|").map((s) => s.trim());
+  const m24 = timePart.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m24) return clean;
+  const h24 = parseInt(m24[1], 10);
+  const mins = m24[2];
+  const totalMin = h24 * 60 + parseInt(mins, 10);
+  const period =
+    totalMin < 13 * 60
+      ? "Morning"
+      : totalMin < 17 * 60 + 30
+        ? "Afternoon"
+        : totalMin < 20 * 60 + 30
+          ? "Evening"
+          : "Night";
+  const ampm = h24 >= 12 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const catLabel = catPart ? ` — ${catPart.charAt(0).toUpperCase() + catPart.slice(1)}` : "";
+  return `${period} (${h12}:${mins} ${ampm})${catLabel}`;
+}
+
+const WINDOW_RANGES_MIN = {
+  any: [0, 24 * 60 - 1],
+  morning: [9 * 60, 12 * 60 + 59],
+  afternoon: [13 * 60, 17 * 60 + 29],
+  evening: [17 * 60 + 30, 20 * 60 + 29],
+  night: [20 * 60 + 30, 23 * 60 + 59]
+};
+
+function formatBdt(n) {
+  return `৳${Number(n).toLocaleString("en-IN")}`;
+}
+
+function getVenueWindowLabel(venueId, windowObj) {
+  const range = WINDOW_RANGES_MIN[windowObj.value];
+  const slots = VENUE_SLOT_CATALOG[venueId] || [];
+  if (!range || slots.length === 0) return windowObj.label;
+
+  let minP = Infinity;
+  let maxP = -Infinity;
+  for (const s of slots) {
+    const m = s.value.split("|")[0].match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) continue;
+    const mins = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    if (mins >= range[0] && mins <= range[1]) {
+      if (Number.isFinite(s.minBdt) && s.minBdt < minP) minP = s.minBdt;
+      if (Number.isFinite(s.maxBdt) && s.maxBdt > maxP) maxP = s.maxBdt;
+    }
+  }
+  if (!Number.isFinite(minP)) {
+    // Late-night blockbuster window fallback: use evening price range as estimate
+    for (const s of slots) {
+      if (Number.isFinite(s.minBdt) && s.minBdt < minP) minP = s.minBdt;
+      if (Number.isFinite(s.maxBdt) && s.maxBdt > maxP) maxP = s.maxBdt;
+    }
+    if (!Number.isFinite(minP)) return windowObj.label;
+  }
+  const priceTag = minP === maxP ? formatBdt(minP) : `${formatBdt(minP)}–${formatBdt(maxP)}`;
+  return `${windowObj.label} · ${priceTag}`;
+}
+
+function getSlotDisplayLabel(venueId, slotValue) {
+  const val = String(slotValue || "").trim();
+  const win = GENERAL_TIME_WINDOWS.find((w) => w.value === val.toLowerCase());
+  if (win) return getVenueWindowLabel(venueId, win);
+
+  const venueSlots = VENUE_SLOT_CATALOG[venueId] || [];
+  const exact = venueSlots.find((s) => s.value.toLowerCase() === val.toLowerCase());
+  if (exact) return exact.label;
+
+  // Match legacy saved value without "|category" (e.g. "19:00")
+  const byTimeOnly = venueSlots.find((s) => s.value.split("|")[0] === val);
+  if (byTimeOnly) return byTimeOnly.label;
+
+  return formatClockLabelFallback(val);
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 function renderVenues() {
@@ -121,15 +237,50 @@ function renderVenues() {
     const card = document.createElement("div");
     card.className = `venue-card${venue.enabled ? "" : " disabled"}`;
 
-    const timesValue = Array.isArray(venue.preferredTimes) ? venue.preferredTimes.join(", ") : "";
+    const selectedSlots = Array.isArray(venue.preferredTimes)
+      ? venue.preferredTimes.filter(Boolean)
+      : [];
+    const selectedLower = new Set(selectedSlots.map((s) => String(s).toLowerCase()));
     const maxPriceVal = venue.maxPriceBdt ? String(venue.maxPriceBdt) : "";
+    const venueSpecificSlots = VENUE_SLOT_CATALOG[venue.id] || [];
+
+    const windowOptionsHtml = GENERAL_TIME_WINDOWS.map((w) => {
+      const isChosen = selectedLower.has(w.value.toLowerCase());
+      const winLabel = getVenueWindowLabel(venue.id, w);
+      return `<option value="${escapeHtml(w.value)}" ${isChosen ? "disabled" : ""}>${escapeHtml(winLabel)}${isChosen ? " ✓" : ""}</option>`;
+    }).join("");
+
+    const specificOptionsHtml = venueSpecificSlots
+      .map((s) => {
+        const isChosen =
+          selectedLower.has(s.value.toLowerCase()) ||
+          selectedLower.has(s.value.split("|")[0].toLowerCase());
+        return `<option value="${escapeHtml(s.value)}" ${isChosen ? "disabled" : ""}>${escapeHtml(s.label)}${isChosen ? " ✓" : ""}</option>`;
+      })
+      .join("");
+
+    const chipsHtml =
+      selectedSlots.length > 0
+        ? selectedSlots
+            .map((slotVal, sIdx) => {
+              const lbl = getSlotDisplayLabel(venue.id, slotVal);
+              return `
+                <span class="slot-chip">
+                  <span class="slot-chip-num">${sIdx + 1}.</span>
+                  <span>${escapeHtml(lbl)}</span>
+                  <button type="button" class="slot-chip-remove" data-slot-idx="${sIdx}" title="Remove timeslot">&times;</button>
+                </span>
+              `;
+            })
+            .join("")
+        : `<span class="slot-empty-note">Any available timeslot (auto-fallback)</span>`;
 
     card.innerHTML = `
       <div class="venue-top">
         <label class="venue-left" style="margin-bottom:0;cursor:pointer;">
           <input type="checkbox" class="v-enable" ${venue.enabled ? "checked" : ""} />
           <span class="venue-rank">#${idx + 1}</span>
-          <span class="venue-name" title="${venue.name}">${venue.shortName || venue.name}</span>
+          <span class="venue-name" title="${escapeHtml(venue.name)}">${escapeHtml(venue.shortName || venue.name)}</span>
         </label>
         <div class="venue-arrows">
           <button type="button" class="arrow-btn v-up" ${idx === 0 ? "disabled" : ""} title="Move higher priority">&#9650;</button>
@@ -137,8 +288,19 @@ function renderVenues() {
         </div>
       </div>
       <div class="venue-inputs">
-        <input type="text" class="v-times" value="${timesValue.replace(/"/g, "&quot;")}" placeholder="Preferred times (e.g. 7:00 PM, 3:45 PM, evening)" />
+        <select class="v-slot-select" title="Select preferred timeslots in priority order">
+          <option value="">+ Add preferred timeslot...</option>
+          <optgroup label="Time Windows">
+            ${windowOptionsHtml}
+          </optgroup>
+          <optgroup label="Venue Showtimes &amp; Categories">
+            ${specificOptionsHtml}
+          </optgroup>
+        </select>
         <input type="number" class="v-maxprice" value="${maxPriceVal}" min="0" step="50" placeholder="Max ৳" title="Optional max ticket price in BDT for this venue" />
+      </div>
+      <div class="venue-selected-slots">
+        ${chipsHtml}
       </div>
     `;
 
@@ -162,12 +324,40 @@ function renderVenues() {
       scheduleSave();
     });
 
-    card.querySelector(".v-times").addEventListener("input", (e) => {
-      config.venues[idx].preferredTimes = e.target.value
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
+    card.querySelector(".v-slot-select").addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (!val) return;
+      if (!Array.isArray(config.venues[idx].preferredTimes)) {
+        config.venues[idx].preferredTimes = [];
+      }
+      if (val.toLowerCase() === "any") {
+        // One-click switch to Any Time for this venue
+        config.venues[idx].preferredTimes = ["any"];
+      } else {
+        // Remove "any" if user is now picking specific priority slots
+        config.venues[idx].preferredTimes = config.venues[idx].preferredTimes.filter(
+          (s) => String(s).toLowerCase() !== "any"
+        );
+        const exists = config.venues[idx].preferredTimes.some(
+          (s) => String(s).toLowerCase() === val.toLowerCase()
+        );
+        if (!exists) {
+          config.venues[idx].preferredTimes.push(val);
+        }
+      }
+      renderVenues();
       scheduleSave();
+    });
+
+    card.querySelectorAll(".slot-chip-remove").forEach((rmBtn) => {
+      rmBtn.addEventListener("click", () => {
+        const sIdx = Number(rmBtn.dataset.slotIdx);
+        if (Array.isArray(config.venues[idx].preferredTimes) && Number.isFinite(sIdx)) {
+          config.venues[idx].preferredTimes.splice(sIdx, 1);
+          renderVenues();
+          scheduleSave();
+        }
+      });
     });
 
     card.querySelector(".v-maxprice").addEventListener("input", (e) => {
@@ -266,7 +456,6 @@ function populateForm() {
   updatePollStartPreview();
   $("formatPreference").value = config.formatPreference || "any";
   $("pollIntervalMs").value = config.pollIntervalMs || 300;
-  $("strictTimeMatch").checked = Boolean(config.strictTimeMatch);
 
   $("seatCount").value = String(config.seatCount || 1);
   $("seatOrientation").value = config.seatOrientation || "adjacent";
@@ -313,7 +502,7 @@ function readFormIntoConfig() {
   updatePollStartPreview();
   config.formatPreference = $("formatPreference").value || "any";
   config.pollIntervalMs = Math.max(200, Math.min(5000, Number($("pollIntervalMs").value) || 300));
-  config.strictTimeMatch = $("strictTimeMatch").checked;
+  config.strictTimeMatch = false;
 
   config.seatCount = Math.max(1, Math.min(10, Number($("seatCount").value) || 1));
   updateSeatOrientationState();
@@ -418,7 +607,6 @@ async function init() {
     "preDropMinutes",
     "formatPreference",
     "pollIntervalMs",
-    "strictTimeMatch",
     "seatCount",
     "seatOrientation",
     "positionPreference",

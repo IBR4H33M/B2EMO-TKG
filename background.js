@@ -471,12 +471,19 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
 
         case "FETCH_MOVIES": {
-          const url = `${API_BASE}/catalog/api/movies?orgId=${encodeURIComponent(ORG_ID)}&pageSize=100`;
+          const url = `${API_BASE}/catalog/api/movies?orgId=${encodeURIComponent(ORG_ID)}&listing=active&_t=${Date.now()}`;
           const resp = await fetch(url, { cache: "no-store" });
           if (!resp.ok) throw new Error(`Movies API HTTP ${resp.status}`);
           const data = await resp.json();
           const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
-          const movies = items.map((m) => ({
+          const activeItems = items.filter(
+            (m) =>
+              m &&
+              (!m.organizerOrgId || m.organizerOrgId === ORG_ID) &&
+              !m.manuallyArchivedAtUtc &&
+              (m.isNowShowing || m.isUpcoming)
+          );
+          const movies = activeItems.map((m) => ({
             id: m.id,
             slug: m.slug,
             title: m.title?.en || m.title?.bn || m.slug,
@@ -484,6 +491,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             isUpcoming: Boolean(m.isUpcoming),
             releaseDate: m.releaseDate || m.localReleaseDate || ""
           }));
+          await chrome.storage.local.remove("sc_grabber_movies_v1").catch(() => {});
           await chrome.storage.local.set({ [STORAGE_KEYS.MOVIES]: movies });
           sendResponse({ ok: true, movies });
           break;

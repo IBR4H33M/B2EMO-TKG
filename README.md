@@ -42,7 +42,7 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
    - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` and pick how early to start polling (`5`–`30` minutes before drop; default `15` minutes).
 2. **Venues & Times tab:**
    - Check/uncheck branches and use `▲` / `▼` to set your exact **venue priority**.
-   - Enter comma-separated preferred time slots per venue in priority order (e.g. `7:00 PM, 3:45 PM, evening` or `19:00, 15:45`).
+   - Use each venue's **timeslot dropdown** to select priority windows (`Morning (9:00 AM – 12:59 PM)`, `Afternoon (1:00 PM – 5:29 PM)`, `Evening (5:30 PM – 8:29 PM)`, `Night (8:30 PM – 11:59 PM)`) or exact venue showtimes + categories (e.g. `Evening (6:45 PM) — Premium / Semi-Recliner`). Selected slots appear as ordered tags below each venue, and if none are available, it automatically falls back to any open timeslot at that venue.
    - Optionally set **Max ৳** per venue (e.g. `900` to automatically skip ৳1,800 Royal/VIP halls).
 3. **Seats & Pay tab:**
    - Choose **Number of Seats** (`1` to `10` seats).
