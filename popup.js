@@ -45,6 +45,7 @@ function renderStatus() {
   }
 
   $("btnStop").disabled = !isRunning;
+  $("paymentRow").classList.toggle("hidden", !state?.paymentUrl);
   $("btnStartNow").disabled = st === "polling" || st === "selecting" || st === "checkout";
   $("btnArm").disabled = st === "polling" || st === "selecting" || st === "checkout";
 
@@ -728,6 +729,30 @@ async function init() {
       state = res.state;
       renderStatus();
     }
+  });
+
+  $("btnReset").addEventListener("click", async () => {
+    const res = await chrome.runtime.sendMessage({ type: "RESET" });
+    if (res?.ok) {
+      state = res.state;
+      renderStatus();
+    }
+  });
+
+  $("btnPaymentUrl").addEventListener("click", () => {
+    if (state?.paymentUrl) chrome.tabs.create({ url: state.paymentUrl });
+  });
+
+  $("btnCopyPaymentUrl").addEventListener("click", async () => {
+    if (!state?.paymentUrl) return;
+    const btn = $("btnCopyPaymentUrl");
+    try {
+      await navigator.clipboard.writeText(state.paymentUrl);
+      btn.textContent = "Copied!";
+    } catch {
+      btn.textContent = "Failed";
+    }
+    setTimeout(() => (btn.textContent = "Copy"), 1200);
   });
 
   const toggleHelp = (forceOpen) => {

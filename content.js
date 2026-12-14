@@ -19,6 +19,7 @@
   let mobileNotifiedKey = "";
   let hudEl = null;
   let routeTimer = null;
+  let lastReportedPaymentUrl = "";
   let contextInvalidated = false;
   let hudSpinnerTimer = null;
   let hudSpinnerIdx = 0;
@@ -821,7 +822,8 @@
       updateHud(doneMsg, "#591D17", false);
       await safeSendMessage({
         type: "CONTENT_DONE",
-        message: doneMsg
+        message: doneMsg,
+        paid: true
       });
     } finally {
       checkoutFlowRunning = false;
@@ -833,6 +835,15 @@
       teardownOrphanedContext();
       return;
     }
+
+    // Capture the generated payment page URL (e.g. /payment/return?txnId=...&channel=banglaqr)
+    if (location.pathname.startsWith("/payment/return") && location.search.includes("txnId=")) {
+      if (lastReportedPaymentUrl !== location.href) {
+        lastReportedPaymentUrl = location.href;
+        await safeSendMessage({ type: "PAYMENT_URL", url: location.href });
+      }
+    }
+
     const { job } = await loadJobAndConfig();
     if (contextInvalidated) return;
     if (!job) {

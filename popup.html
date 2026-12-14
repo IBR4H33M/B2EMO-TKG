@@ -38,10 +38,15 @@
       <span>Countdown:</span>
       <strong id="countdownVal">--:--:--</strong>
     </div>
+    <div id="paymentRow" class="payment-row hidden">
+      <button id="btnPaymentUrl" class="btn btn-primary btn-sm" type="button" title="Open the generated payment page">Payment URL</button>
+      <button id="btnCopyPaymentUrl" class="btn btn-ghost btn-sm" type="button" title="Copy payment URL">Copy</button>
+    </div>
     <div class="action-row">
       <button id="btnArm" class="btn btn-amber" title="Wait until your chosen pre-drop lead time before Scheduled Drop Time, then start polling">Arm Drop</button>
       <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
       <button id="btnHelp" class="btn btn-help" type="button" title="Quick Help &amp; Setup Guide">?</button>
+      <button id="btnReset" class="btn btn-ghost" type="button" title="Reset current booking state (saved preferences are kept)">Reset</button>
       <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
     </div>
 

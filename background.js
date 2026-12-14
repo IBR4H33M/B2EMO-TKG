@@ -48,6 +48,8 @@ async function getState() {
       matchedShow: null,
       selectedSeats: [],
       salesOpenAtUtc: null,
+      paymentUrl: null,
+      paymentTabId: null,
       error: null
     }
   );
@@ -69,7 +71,7 @@ function updateBadge(status) {
     selecting: { text: "SEAT", bg: "#9C5C29", fg: "#FFFFFF" },
     waiting_room: { text: "WAIT", bg: "#A44339", fg: "#FFFFFF" },
     checkout: { text: "PAY", bg: "#6E261F", fg: "#FFFFFF" },
-    done: { text: "DONE", bg: "#86EFAC", fg: "#064E3B" },
+    done: { text: "PMT", bg: "#86EFAC", fg: "#064E3B" },
     error: { text: "ERR", bg: "#38120E", fg: "#FFFFFF" }
   };
   const b = badgeMap[status] || badgeMap.idle;
@@ -114,6 +116,52 @@ async function stopAll(reasonMessage = "Stopped by user") {
     error: null
   });
 }
+
+async function resetBooking() {
+  clearPollTimer();
+  pollInFlight = false;
+  excludedShowIds.clear();
+  await chrome.alarms.clear(ALARM_DROP_WAKE);
+  await chrome.alarms.clear(ALARM_KEEPALIVE);
+  await setActiveJob(null);
+  // Only booking/session state is cleared; saved preferences (config) are untouched.
+  await setState({
+    status: "idle",
+    message: "Booking state reset. Preferences kept.",
+    pollCount: 0,
+    lastPollAt: null,
+    matchedShow: null,
+    selectedSeats: [],
+    salesOpenAtUtc: null,
+    paymentUrl: null,
+    paymentTabId: null,
+    error: null
+  });
+}
+
+function isPaymentUrl(url) {
+  if (!url || typeof url !== "string") return false;
+  try {
+    const u = new URL(url);
+    if (!/^https?:$/.test(u.protocol)) return false;
+    if (u.origin === SITE_ORIGIN) {
+      return u.pathname.startsWith("/payment/");
+    }
+    return true; // external payment gateway (e.g. card gateway)
+  } catch {
+    return false;
+  }
+}
+
+chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+  const url = changeInfo.url || (changeInfo.status === "complete" ? tab?.url : null);
+  if (!url) return;
+  const st = await getState();
+  if (st.paymentTabId !== tabId || st.status !== "done") return;
+  if (isPaymentUrl(url) && st.paymentUrl !== url) {
+    await setState({ paymentUrl: url });
+  }
+});
 
 async function fetchMovieShows(movieId) {
   const url = `${API_BASE}/inventory/api/shows?orgId=${encodeURIComponent(ORG_ID)}&movieId=${encodeURIComponent(movieId)}&_t=${Date.now()}`;
@@ -556,6 +604,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             status: "done",
             message: msg.message || "Payment initiated! Complete payment now.",
             selectedSeats: msg.selectedSeats ?? (await getState()).selectedSeats,
+            paymentUrl: null,
+            paymentTabId: msg.paid && sender?.tab?.id ? sender.tab.id : null,
             error: null
           });
           chrome.notifications.create({
@@ -564,6 +614,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             title: "Seats Locked & Payment Ready!",
             message: msg.message || "Scan Bangla QR / complete payment now!"
           });
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case "RESET": {
+          await resetBooking();
+          sendResponse({ ok: true, state: await getState() });
+          break;
+        }
+
+        case "PAYMENT_URL": {
+          if (msg.url && isPaymentUrl(msg.url)) {
+            await setState({ paymentUrl: msg.url, status: "done" });
+          }
           sendResponse({ ok: true });
           break;
         }
