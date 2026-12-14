@@ -39,14 +39,16 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 1. **Target & Drop tab:**
    - Select **Avengers: Doomsday**.
    - Set **Earliest Show Date** to `2026-12-18` (strictly grabs the earliest available date on or after this date).
-   - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` (local time — wakes **6 seconds early** at `23:59:54` to beat clock skew).
+   - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` (local time — starts polling **15 minutes early** at `23:45:00` in case tickets go live ahead of midnight).
 2. **Venues & Times tab:**
    - Check/uncheck branches and use `▲` / `▼` to set your exact **venue priority**.
    - Enter comma-separated preferred time slots per venue in priority order (e.g. `7:00 PM, 3:45 PM, evening` or `19:00, 15:45`).
    - Optionally set **Max ৳** per venue (e.g. `900` to automatically skip ৳1,800 Royal/VIP halls).
 3. **Seats & Pay tab:**
-   - Choose seat count (`1` by default, up to `6` adjacent seats without splitting across aisles).
-   - Choose preferred seat category (`Premium` default) and center strategy (`Exact middle of preferred category` default).
+   - Choose **Number of Seats** (`1` to `10` seats).
+   - Choose **Seat Orientation Preference** (enabled for `2+` seats: `Adjacent (side by side)`, `Clustered (2 rows)`, or `Clustered (3 rows)`).
+   - Choose **Position Preference** across 9 auditorium zones (with an interactive 2D hall preview and automatic fallback: `Center > Center-Right > Center-Left > Center-Back > Right-Back > Left-Back > Center-Front > Front-Right > Front-Left`).
+   - Choose **Preferred Category** (`Premium` default, or `Any (within Max ৳)`).
    - Confirm **Payment Method** (`Bangla QR` default, or switch to `Cards & more`).
    - Optionally enter your **Mobile Number** (or leave blank to keep your account's pre-filled number).
    - **Uncheck Dry-Run Test Mode** so it clicks `Pay ৳...` and stops there for you to scan the QR / pay.

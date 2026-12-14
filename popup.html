@@ -39,7 +39,7 @@
       <strong id="countdownVal">--:--:--</strong>
     </div>
     <div class="action-row">
-      <button id="btnArm" class="btn btn-amber" title="Wait until 6 seconds before scheduled release time, then start fast polling">Arm Drop</button>
+      <button id="btnArm" class="btn btn-amber" title="Wait until 15 minutes before scheduled release time, then start polling">Arm Drop</button>
       <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
       <button id="btnHelp" class="btn btn-help" type="button" title="Quick Help &amp; Setup Guide">?</button>
       <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
@@ -54,7 +54,7 @@
         <div class="help-section">
           <strong>Buttons:</strong>
           <ul>
-            <li><strong>Arm Drop:</strong> Waits quietly until 6s before your <em>Scheduled Drop Time</em>, then starts fast polling automatically.</li>
+            <li><strong>Arm Drop:</strong> Waits quietly until 15 minutes before your <em>Scheduled Drop Time</em>, then starts polling automatically.</li>
             <li><strong>Grab Now:</strong> Starts polling immediately right now (great when tickets could drop any second or for live testing).</li>
             <li><strong>Stop:</strong> Immediately halts polling and cancels active page automation.</li>
           </ul>
@@ -66,7 +66,8 @@
             <li><strong>Target &amp; Date:</strong> Pick your movie, set <em>Earliest Show Date</em>, and set <em>Scheduled Drop Time</em> (e.g. 12:00 AM).</li>
             <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>) and list preferred times (e.g. <code>7:00 PM, 3:45 PM</code>).</li>
             <li><strong>Max Ticket Price (৳):</strong> Set <em>Max ৳</em> per venue or <em>Global Max Ticket Price ৳</em> (e.g. <code>900</code>) to skip expensive Royal/VIP halls.</li>
-            <li><strong>Phone &amp; Payment:</strong> In <em>Seats &amp; Pay</em>, set seat count, enter your <em>Mobile Number</em> for e-ticket, and pick <em>Bangla QR</em> or <em>Cards &amp; more</em>.</li>
+            <li><strong>Seats, Orientation &amp; Zone:</strong> Pick seat count, orientation (<em>Adjacent</em> or <em>Clustered 2/3 rows</em>), and <em>Position Preference</em> on the 9-zone hall map.</li>
+            <li><strong>Phone &amp; Payment:</strong> Enter your <em>Mobile Number</em> for e-ticket and pick <em>Bangla QR</em> or <em>Cards &amp; more</em>.</li>
             <li><strong>Practice &amp; Go:</strong> Test safely on a live movie with <em>Dry-Run</em> ON, then uncheck <em>Dry-Run</em> and click <strong>Arm Drop</strong> or <strong>Grab Now</strong>!</li>
           </ol>
         </div>
@@ -107,7 +108,7 @@
     <div class="field">
       <label for="scheduledDropIso">Scheduled Drop Time (Local)</label>
       <input id="scheduledDropIso" type="datetime-local" step="1" />
-      <div class="hint">For a 12:00 AM drop on Dec 17, set <code>2026-12-17 00:00:00</code>. Extension wakes 6s early.</div>
+      <div class="hint">For a 12:00 AM drop on Dec 17, set <code>2026-12-17 00:00:00</code>. Polling starts 15m early (11:45 PM).</div>
     </div>
 
     <div class="grid-2">
@@ -160,42 +161,86 @@
         <label for="seatCount">Number of Seats</label>
         <select id="seatCount">
           <option value="1">1 seat</option>
-          <option value="2">2 adjacent seats</option>
-          <option value="3">3 adjacent seats</option>
-          <option value="4">4 adjacent seats</option>
-          <option value="5">5 adjacent seats</option>
-          <option value="6">6 adjacent seats</option>
+          <option value="2">2 seats</option>
+          <option value="3">3 seats</option>
+          <option value="4">4 seats</option>
+          <option value="5">5 seats</option>
+          <option value="6">6 seats</option>
+          <option value="7">7 seats</option>
+          <option value="8">8 seats</option>
+          <option value="9">9 seats</option>
+          <option value="10">10 seats</option>
         </select>
       </div>
       <div class="field">
-        <label for="preferredCategory">Preferred Category</label>
-        <select id="preferredCategory">
-          <option value="any">Any (within Max ৳)</option>
-          <option value="premium">Premium</option>
-          <option value="semi-recliner">Semi Recliner</option>
-          <option value="regular">Regular</option>
-          <option value="standard">Standard</option>
-          <option value="royal">Royal</option>
-          <option value="vip">VIP</option>
-          <option value="lounger">Lounger</option>
-          <option value="couple">Couple</option>
+        <label for="seatOrientation">Seat Orientation Preference</label>
+        <select id="seatOrientation">
+          <option value="adjacent">Adjacent (side by side)</option>
+          <option value="clustered-2">Clustered (2 rows)</option>
+          <option value="clustered-3">Clustered (3 rows)</option>
         </select>
       </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="positionPreference">Position Preference</label>
+        <select id="positionPreference">
+          <option value="center">Center</option>
+          <option value="center-right">Center-Right</option>
+          <option value="center-left">Center-Left</option>
+          <option value="center-back">Center-Back</option>
+          <option value="right-back">Right-Back</option>
+          <option value="left-back">Left-Back</option>
+          <option value="center-front">Center-Front</option>
+          <option value="front-right">Front-Right</option>
+          <option value="front-left">Front-Left</option>
+        </select>
+        <div class="hint" style="margin-top:4px;">
+          Fallback: <code>Center &gt; C-R &gt; C-L &gt; C-Back &gt; R-Back &gt; L-Back &gt; C-Front &gt; F-R &gt; F-L</code>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Hall Zone Preview</label>
+        <div class="hall-map-frame" aria-label="2D hall position preview">
+          <div class="hall-screen">SCREEN (FRONT)</div>
+          <div id="hallZoneGrid" class="hall-zone-grid">
+            <button type="button" class="zone-cell" data-zone="front-left" title="Front-Left">FL</button>
+            <button type="button" class="zone-cell" data-zone="center-front" title="Center-Front">CF</button>
+            <button type="button" class="zone-cell" data-zone="front-right" title="Front-Right">FR</button>
+
+            <button type="button" class="zone-cell" data-zone="center-left" title="Center-Left">CL</button>
+            <button type="button" class="zone-cell zone-center-large active" data-zone="center" title="Center (Large Priority Zone)">CENTER</button>
+            <button type="button" class="zone-cell" data-zone="center-right" title="Center-Right">CR</button>
+
+            <button type="button" class="zone-cell" data-zone="left-back" title="Left-Back">LB</button>
+            <button type="button" class="zone-cell" data-zone="center-back" title="Center-Back">CB</button>
+            <button type="button" class="zone-cell" data-zone="right-back" title="Right-Back">RB</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="preferredCategory">Preferred Category</label>
+      <select id="preferredCategory">
+        <option value="any">Any (within Max ৳)</option>
+        <option value="premium">Premium</option>
+        <option value="semi-recliner">Semi Recliner</option>
+        <option value="regular">Regular</option>
+        <option value="standard">Standard</option>
+        <option value="royal">Royal</option>
+        <option value="vip">VIP</option>
+        <option value="lounger">Lounger</option>
+        <option value="couple">Couple</option>
+      </select>
     </div>
 
     <label class="checkbox-row">
       <input id="allowCategoryFallback" type="checkbox" />
       <span>Fallback to other seat categories if preferred category is full</span>
     </label>
-
-    <div class="field">
-      <label for="seatCenterMode">Middlest Seat Strategy</label>
-      <select id="seatCenterMode">
-        <option value="category-center">Exact middle of preferred category (Recommended)</option>
-        <option value="back-center">Back-center sweet spot (~58% row, center col)</option>
-        <option value="hall-center">Exact geometric center of whole hall</option>
-      </select>
-    </div>
 
     <div class="field">
       <label>Payment Method (auto-selected before pressing Pay)</label>

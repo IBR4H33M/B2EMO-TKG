@@ -9,6 +9,7 @@ import "./lib/matcher-global.js";
 
 const ALARM_DROP_WAKE = "sc_drop_wake";
 const ALARM_KEEPALIVE = "sc_keepalive";
+const PRE_DROP_LEAD_MS = 15 * 60 * 1000; // Start polling 15 minutes before scheduled drop
 
 let pollTimer = null;
 let pollInFlight = false;
@@ -323,7 +324,7 @@ async function armScheduledDrop() {
   }
 
   const now = Date.now();
-  const wakeMs = targetMs - 6000; // Start fast polling 6 seconds before midnight to beat clock skew
+  const wakeMs = targetMs - PRE_DROP_LEAD_MS; // Start polling 15 minutes before drop
 
   if (wakeMs <= now) {
     await startPollingNow();
@@ -336,7 +337,7 @@ async function armScheduledDrop() {
 
   await setState({
     status: "scheduled",
-    message: `Armed for ${new Date(targetMs).toLocaleString()} (wakes 6s early)`,
+    message: `Armed for ${new Date(targetMs).toLocaleString()} (starts polling 15m early at ${new Date(wakeMs).toLocaleTimeString()})`,
     error: null
   });
 }
@@ -354,7 +355,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     } else if (state.status === "scheduled") {
       const config = await getConfig();
       const targetMs = Date.parse(config.scheduledDropIso);
-      if (Number.isFinite(targetMs) && targetMs - Date.now() <= 8000) {
+      if (Number.isFinite(targetMs) && targetMs - Date.now() <= PRE_DROP_LEAD_MS + 2000) {
         await startPollingNow();
       }
     } else if (state.status === "idle" || state.status === "done") {

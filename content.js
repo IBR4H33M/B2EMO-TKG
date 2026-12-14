@@ -18,6 +18,8 @@
   let checkoutHandledKey = "";
   let mobileNotifiedKey = "";
   let hudEl = null;
+  let routeTimer = null;
+  let contextInvalidated = false;
   let hudSpinnerTimer = null;
   let hudSpinnerIdx = 0;
   let hudSpinning = true;
@@ -129,7 +131,7 @@
     `;
     document.body.appendChild(hudEl);
     hudEl.querySelector("#sc-hud-stop").addEventListener("click", async () => {
-      await chrome.runtime.sendMessage({ type: "STOP", reason: "Stopped from page HUD" });
+      await safeSendMessage({ type: "STOP", reason: "Stopped from page HUD" });
       removeHud();
     });
     if (!hudSpinnerTimer) {
@@ -176,19 +178,60 @@
     }
   }
 
-  async function reportUpdate(patch) {
+  function isContextValid() {
+    if (contextInvalidated) return false;
     try {
-      await chrome.runtime.sendMessage({ type: "CONTENT_UPDATE", ...patch });
+      return Boolean(chrome && chrome.runtime && chrome.runtime.id);
     } catch {
-      // ignore if extension reloaded
+      return false;
     }
   }
 
+  function teardownOrphanedContext() {
+    contextInvalidated = true;
+    if (routeTimer) {
+      clearInterval(routeTimer);
+      routeTimer = null;
+    }
+    window.removeEventListener("popstate", checkCurrentRoute);
+    removeHud();
+  }
+
+  async function safeSendMessage(payload) {
+    if (!isContextValid()) {
+      teardownOrphanedContext();
+      return null;
+    }
+    try {
+      return await chrome.runtime.sendMessage(payload);
+    } catch (err) {
+      if (String(err?.message || err).includes("Extension context invalidated")) {
+        teardownOrphanedContext();
+      }
+      return null;
+    }
+  }
+
+  async function reportUpdate(patch) {
+    await safeSendMessage({ type: "CONTENT_UPDATE", ...patch });
+  }
+
   async function loadJobAndConfig() {
-    const data = await chrome.storage.local.get([STORAGE_KEYS.ACTIVE_JOB, STORAGE_KEYS.CONFIG]);
-    currentJob = data[STORAGE_KEYS.ACTIVE_JOB] || null;
-    currentConfig = data[STORAGE_KEYS.CONFIG] || null;
-    return { job: currentJob, config: currentConfig };
+    if (!isContextValid()) {
+      teardownOrphanedContext();
+      return { job: null, config: null };
+    }
+    try {
+      const data = await chrome.storage.local.get([STORAGE_KEYS.ACTIVE_JOB, STORAGE_KEYS.CONFIG]);
+      currentJob = data[STORAGE_KEYS.ACTIVE_JOB] || null;
+      currentConfig = data[STORAGE_KEYS.CONFIG] || null;
+      return { job: currentJob, config: currentConfig };
+    } catch (err) {
+      if (String(err?.message || err).includes("Extension context invalidated")) {
+        teardownOrphanedContext();
+      }
+      return { job: null, config: null };
+    }
   }
 
   function isSignInScreen() {
@@ -238,6 +281,8 @@
 
   function scrapeAvailabilityFromDom() {
     const nodes = Array.from(document.querySelectorAll("[data-seat-id]"));
+    let leftAtLowCol = null;
+    let leftAtHighCol = null;
     const seats = nodes.map((el, idx) => {
       const id = el.getAttribute("data-seat-id") || "";
       const state = (el.getAttribute("data-seat-state") || "").toLowerCase();
@@ -245,6 +290,11 @@
       const match = id.match(/^([A-Z]+)(\d+)$/i);
       const row = match ? match[1].toUpperCase() : "A";
       const col = match ? parseInt(match[2], 10) : idx + 1;
+      const leftPx = parseFloat(el.style.left);
+      if (Number.isFinite(leftPx)) {
+        if (leftAtLowCol === null || col < leftAtLowCol.col) leftAtLowCol = { col, leftPx };
+        if (leftAtHighCol === null || col > leftAtHighCol.col) leftAtHighCol = { col, leftPx };
+      }
       return {
         seatId: id,
         label: id,
@@ -258,7 +308,9 @@
         wheelchair: Boolean(el.querySelector('[data-testid="seat-wheelchair-icon"]'))
       };
     });
-    return { seats, orientation: {} };
+    const reverseColumnOrder =
+      Boolean(leftAtLowCol && leftAtHighCol && leftAtHighCol.col > leftAtLowCol.col && leftAtHighCol.leftPx < leftAtLowCol.leftPx);
+    return { seats, orientation: { reverseColumnOrder } };
   }
 
   async function fetchLiveAvailability(showId) {
@@ -393,7 +445,7 @@
         const availability = await fetchLiveAvailability(showId);
 
         if (availability?.onlineSalesOpen === false) {
-          await chrome.runtime.sendMessage({
+          await safeSendMessage({
             type: "CONTENT_SHOW_FAILED",
             reason: "Online sales closed for this show"
           });
@@ -410,7 +462,7 @@
         );
         if (groups.length === 0) {
           updateHud("No matching available seats in this show — falling back...", "#BD7338");
-          await chrome.runtime.sendMessage({
+          await safeSendMessage({
             type: "CONTENT_SHOW_FAILED",
             reason: "No matching available seats"
           });
@@ -435,7 +487,10 @@
 
           await deselectAllSelectedSeats();
 
-          updateHud(`Selecting ${group.labels.join(", ")} (${group.category})...`, "#9C5C29");
+          updateHud(
+            `Selecting ${group.labels.join(", ")} (${group.category}${group.zone ? ` · ${group.zone}` : ""})...`,
+            "#9C5C29"
+          );
 
           let selectionOk = true;
           for (let i = 0; i < seatEls.length; i++) {
@@ -533,7 +588,7 @@
       }
 
       updateHud("Could not lock seats on this show — switching show...", "#BD7338");
-      await chrome.runtime.sendMessage({
+      await safeSendMessage({
         type: "CONTENT_SHOW_FAILED",
         reason: "Seat lock rejected after retries"
       });
@@ -736,7 +791,7 @@
         playBeep("success");
         const msg = `DRY-RUN COMPLETE (${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"} ready). Stopped before clicking Pay!`;
         updateHud(msg, "#8A332A", false);
-        await chrome.runtime.sendMessage({
+        await safeSendMessage({
           type: "CONTENT_DONE",
           message: msg
         });
@@ -764,7 +819,7 @@
       playBeep("success");
       const doneMsg = `Clicked "${payText}" via ${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"}! Complete payment now.`;
       updateHud(doneMsg, "#591D17", false);
-      await chrome.runtime.sendMessage({
+      await safeSendMessage({
         type: "CONTENT_DONE",
         message: doneMsg
       });
@@ -774,7 +829,12 @@
   }
 
   async function checkCurrentRoute() {
+    if (!isContextValid()) {
+      teardownOrphanedContext();
+      return;
+    }
     const { job } = await loadJobAndConfig();
+    if (contextInvalidated) return;
     if (!job) {
       checkoutHandledKey = "";
       mobileNotifiedKey = "";
@@ -821,9 +881,13 @@
   }
 
   // Watch for Next.js SPA route transitions & storage job updates
-  setInterval(checkCurrentRoute, 200);
+  routeTimer = setInterval(checkCurrentRoute, 200);
   window.addEventListener("popstate", checkCurrentRoute);
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (!isContextValid()) {
+      teardownOrphanedContext();
+      return;
+    }
     if (area === "local" && changes[STORAGE_KEYS.ACTIVE_JOB]) {
       checkCurrentRoute();
     }

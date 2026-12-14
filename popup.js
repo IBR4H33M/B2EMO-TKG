@@ -180,6 +180,18 @@ function renderVenues() {
   });
 }
 
+function updateSeatOrientationState() {
+  const count = Math.max(1, Number($("seatCount").value) || 1);
+  $("seatOrientation").disabled = count <= 1;
+}
+
+function renderHallZoneMap(selectedZone) {
+  const activeZone = selectedZone || "center";
+  document.querySelectorAll("#hallZoneGrid .zone-cell").forEach((cell) => {
+    cell.classList.toggle("active", cell.dataset.zone === activeZone);
+  });
+}
+
 function populateForm() {
   renderMovieOptions();
   $("minDate").value = config.minDate || "";
@@ -190,6 +202,13 @@ function populateForm() {
   $("strictTimeMatch").checked = Boolean(config.strictTimeMatch);
 
   $("seatCount").value = String(config.seatCount || 1);
+  $("seatOrientation").value = config.seatOrientation || "adjacent";
+  updateSeatOrientationState();
+
+  const posPref = config.positionPreference || "center";
+  $("positionPreference").value = posPref;
+  renderHallZoneMap(posPref);
+
   const firstCat =
     Array.isArray(config.preferredCategories) && config.preferredCategories.length > 0
       ? config.preferredCategories[0]
@@ -197,7 +216,6 @@ function populateForm() {
   $("preferredCategory").value = firstCat;
   $("allowCategoryFallback").checked = config.allowCategoryFallback !== false;
   $("allowCategoryFallback").disabled = firstCat === "any";
-  $("seatCenterMode").value = config.seatCenterMode || "category-center";
 
   const pmVal = config.paymentMethod === "cards" ? "cards" : "banglaqr";
   const radio = document.querySelector(`input[name="paymentMethod"][value="${pmVal}"]`);
@@ -226,12 +244,16 @@ function readFormIntoConfig() {
   config.pollIntervalMs = Math.max(200, Math.min(5000, Number($("pollIntervalMs").value) || 300));
   config.strictTimeMatch = $("strictTimeMatch").checked;
 
-  config.seatCount = Math.max(1, Math.min(6, Number($("seatCount").value) || 1));
+  config.seatCount = Math.max(1, Math.min(10, Number($("seatCount").value) || 1));
+  updateSeatOrientationState();
+  config.seatOrientation = $("seatOrientation").value || "adjacent";
+  config.positionPreference = $("positionPreference").value || "center";
+  renderHallZoneMap(config.positionPreference);
+
   const selectedCat = $("preferredCategory").value || "premium";
   config.preferredCategories = selectedCat === "any" ? [] : [selectedCat];
   $("allowCategoryFallback").disabled = selectedCat === "any";
   config.allowCategoryFallback = $("allowCategoryFallback").checked;
-  config.seatCenterMode = $("seatCenterMode").value || "category-center";
 
   const checkedPm = document.querySelector('input[name="paymentMethod"]:checked');
   config.paymentMethod = checkedPm ? checkedPm.value : "banglaqr";
@@ -325,9 +347,10 @@ async function init() {
     "pollIntervalMs",
     "strictTimeMatch",
     "seatCount",
+    "seatOrientation",
+    "positionPreference",
     "preferredCategory",
     "allowCategoryFallback",
-    "seatCenterMode",
     "mobileNumber",
     "globalMaxPriceBdt",
     "dryRun",
@@ -338,6 +361,18 @@ async function init() {
     if (el.tagName === "INPUT" && el.type !== "checkbox") {
       el.addEventListener("input", scheduleSave);
     }
+  });
+
+  // Clicking cells on the 2D Hall Zone Map updates Position Preference directly
+  document.querySelectorAll("#hallZoneGrid .zone-cell").forEach((cell) => {
+    cell.addEventListener("click", () => {
+      const z = cell.dataset.zone;
+      if (z) {
+        $("positionPreference").value = z;
+        renderHallZoneMap(z);
+        scheduleSave();
+      }
+    });
   });
 
   document.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {

@@ -582,6 +582,13 @@ select:focus {
   outline-offset: -3px;
 }
 
+input:disabled,
+select:disabled {
+  background: var(--copper-300);
+  color: var(--copper-700);
+  cursor: default;
+}
+
 .grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -645,6 +652,65 @@ select:focus {
   border-right: 1px solid var(--maroon-800);
   border-bottom: 1px solid var(--maroon-800);
   padding: 5px 7px;
+}
+
+/* 2D Hall Position Preview Map */
+.hall-map-frame {
+  background: var(--copper-100);
+  border-top: 2px solid var(--maroon-800);
+  border-left: 2px solid var(--maroon-800);
+  border-right: 2px solid var(--bevel-hi);
+  border-bottom: 2px solid var(--bevel-hi);
+  padding: 3px;
+}
+
+.hall-screen {
+  background: var(--maroon-900);
+  color: var(--copper-200);
+  text-align: center;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 1px 0;
+  margin-bottom: 3px;
+}
+
+.hall-zone-grid {
+  display: grid;
+  /* Proportional 24% | 52% | 24% columns & 24% | 52% | 24% rows to highlight the large Center box */
+  grid-template-columns: 24fr 52fr 24fr;
+  grid-template-rows: 17px 34px 17px;
+  gap: 2px;
+}
+
+.zone-cell {
+  font-family: Tahoma, "Courier New", monospace;
+  font-size: 9px;
+  font-weight: 700;
+  background: var(--copper-200);
+  color: var(--maroon-800);
+  border: 1px solid var(--copper-600);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.zone-cell:hover {
+  background: var(--copper-400);
+  color: var(--maroon-900);
+}
+
+.zone-cell.zone-center-large {
+  border: 1px dashed var(--maroon-600);
+}
+
+.zone-cell.active {
+  background: var(--maroon-600);
+  color: #ffffff;
+  border: 2px solid var(--copper-600);
+  box-shadow: inset 1px 1px 0 var(--maroon-300);
 }
 
 .radio-cards {
