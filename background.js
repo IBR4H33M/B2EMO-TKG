@@ -1,0 +1,527 @@
+import {
+  ORG_ID,
+  API_BASE,
+  SITE_ORIGIN,
+  DEFAULT_CONFIG,
+  STORAGE_KEYS
+} from "./lib/constants.js";
+import "./lib/matcher-global.js";
+
+const ALARM_DROP_WAKE = "sc_drop_wake";
+const ALARM_KEEPALIVE = "sc_keepalive";
+
+let pollTimer = null;
+let pollInFlight = false;
+let excludedShowIds = new Set();
+
+async function getConfig() {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.CONFIG);
+  return mergeConfig(data[STORAGE_KEYS.CONFIG]);
+}
+
+function mergeConfig(saved) {
+  if (!saved || typeof saved !== "object") {
+    return structuredClone(DEFAULT_CONFIG);
+  }
+  const merged = { ...DEFAULT_CONFIG, ...saved };
+  // Ensure all default venues exist even if schema evolves
+  if (!Array.isArray(merged.venues) || merged.venues.length === 0) {
+    merged.venues = structuredClone(DEFAULT_CONFIG.venues);
+  }
+  return merged;
+}
+
+async function getState() {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.STATE);
+  return (
+    data[STORAGE_KEYS.STATE] || {
+      status: "idle", // idle | scheduled | polling | selecting | waiting_room | checkout | done | error
+      message: "Ready",
+      pollCount: 0,
+      lastPollAt: null,
+      matchedShow: null,
+      selectedSeats: [],
+      salesOpenAtUtc: null,
+      error: null
+    }
+  );
+}
+
+async function setState(patch) {
+  const current = await getState();
+  const next = { ...current, ...patch, updatedAt: Date.now() };
+  await chrome.storage.local.set({ [STORAGE_KEYS.STATE]: next });
+  updateBadge(next.status);
+  return next;
+}
+
+function updateBadge(status) {
+  const badgeMap = {
+    idle: { text: "", color: "#6b7280" },
+    scheduled: { text: "ARM", color: "#d97706" },
+    polling: { text: "RUN", color: "#7f3e98" },
+    selecting: { text: "SEAT", color: "#2563eb" },
+    waiting_room: { text: "WAIT", color: "#ea580c" },
+    checkout: { text: "PAY", color: "#059669" },
+    done: { text: "DONE", color: "#16a34a" },
+    error: { text: "ERR", color: "#dc2626" }
+  };
+  const b = badgeMap[status] || badgeMap.idle;
+  chrome.action.setBadgeText({ text: b.text });
+  chrome.action.setBadgeBackgroundColor({ color: b.color });
+}
+
+async function getActiveJob() {
+  const data = await chrome.storage.local.get(STORAGE_KEYS.ACTIVE_JOB);
+  return data[STORAGE_KEYS.ACTIVE_JOB] || null;
+}
+
+async function setActiveJob(job) {
+  if (job) {
+    await chrome.storage.local.set({ [STORAGE_KEYS.ACTIVE_JOB]: job });
+  } else {
+    await chrome.storage.local.remove(STORAGE_KEYS.ACTIVE_JOB);
+  }
+}
+
+function clearPollTimer() {
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function stopAll(reasonMessage = "Stopped by user") {
+  clearPollTimer();
+  pollInFlight = false;
+  excludedShowIds.clear();
+  await chrome.alarms.clear(ALARM_DROP_WAKE);
+  await chrome.alarms.clear(ALARM_KEEPALIVE);
+  await setActiveJob(null);
+  await setState({
+    status: "idle",
+    message: reasonMessage,
+    salesOpenAtUtc: null,
+    error: null
+  });
+}
+
+async function fetchMovieShows(movieId) {
+  const url = `${API_BASE}/inventory/api/shows?orgId=${encodeURIComponent(ORG_ID)}&movieId=${encodeURIComponent(movieId)}&_t=${Date.now()}`;
+  const resp = await fetch(url, { cache: "no-store" });
+  if (!resp.ok) {
+    throw new Error(`Shows API HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+}
+
+async function fetchShowAvailability(showId) {
+  const url = `${API_BASE}/inventory/api/shows/${encodeURIComponent(showId)}/availability?_t=${Date.now()}`;
+  const resp = await fetch(url, { cache: "no-store" });
+  if (!resp.ok) {
+    throw new Error(`Availability API HTTP ${resp.status}`);
+  }
+  return await resp.json();
+}
+
+async function openOrReuseStarCineplexTab(targetUrl) {
+  // Prefer an already-open Star Cineplex tab so existing session/cookies are warm
+  const existingTabs = await chrome.tabs.query({ url: `${SITE_ORIGIN}/*` });
+  if (existingTabs.length > 0) {
+    // Prefer active tab in current window if available
+    const preferred =
+      existingTabs.find((t) => t.active) || existingTabs[existingTabs.length - 1];
+    await chrome.tabs.update(preferred.id, { url: targetUrl, active: true });
+    if (preferred.windowId) {
+      await chrome.windows.update(preferred.windowId, { focused: true }).catch(() => {});
+    }
+    return preferred.id;
+  }
+  const created = await chrome.tabs.create({ url: targetUrl, active: true });
+  return created.id;
+}
+
+async function startPollingNow() {
+  clearPollTimer();
+  await chrome.alarms.clear(ALARM_DROP_WAKE);
+  // Keep SW alive during active polling
+  await chrome.alarms.create(ALARM_KEEPALIVE, { periodInMinutes: 0.5 });
+
+  const config = await getConfig();
+  await setState({
+    status: "polling",
+    message: `Polling for ${config.movieTitle || config.movieSlug}...`,
+    pollCount: 0,
+    matchedShow: null,
+    selectedSeats: [],
+    salesOpenAtUtc: null,
+    error: null
+  });
+
+  scheduleNextPoll(10);
+}
+
+function scheduleNextPoll(delayMs) {
+  clearPollTimer();
+  pollTimer = setTimeout(() => {
+    runPollCycle();
+  }, Math.max(100, delayMs));
+}
+
+async function runPollCycle() {
+  if (pollInFlight) return;
+  const state = await getState();
+  if (state.status !== "polling") {
+    clearPollTimer();
+    return;
+  }
+
+  pollInFlight = true;
+  const config = await getConfig();
+  const pollInterval = Math.max(200, Math.min(5000, Number(config.pollIntervalMs) || 300));
+
+  try {
+    const shows = await fetchMovieShows(config.movieId);
+    const ranked = globalThis.SCMatcher.rankShows(shows, config, excludedShowIds);
+    const nextPollCount = (state.pollCount || 0) + 1;
+
+    if (ranked.length === 0) {
+      await setState({
+        pollCount: nextPollCount,
+        lastPollAt: Date.now(),
+        salesOpenAtUtc: null,
+        message: `Watching (${nextPollCount} checks) — no matching shows live yet`
+      });
+      pollInFlight = false;
+      scheduleNextPoll(pollInterval);
+      return;
+    }
+
+    // Inspect top candidates (up to 4) for live availability and valid middle seat(s)
+    let earliestFutureOpenUtc = null;
+    for (const candidate of ranked.slice(0, 4)) {
+      const show = candidate.show;
+      let availability;
+      try {
+        availability = await fetchShowAvailability(show.id);
+      } catch {
+        continue;
+      }
+
+      const openAtMs = availability?.salesOpenAtUtc ? Date.parse(availability.salesOpenAtUtc) : NaN;
+      const msUntilOpen = Number.isFinite(openAtMs) ? openAtMs - Date.now() : -1;
+
+      const isWindowOpen =
+        availability?.onlineSalesOpen === true && availability?.salesWindowOpen !== false;
+      const isOpeningImminently = Number.isFinite(msUntilOpen) && msUntilOpen > 0 && msUntilOpen <= 15000;
+
+      if (!isWindowOpen && !isOpeningImminently) {
+        if (Number.isFinite(openAtMs) && openAtMs > Date.now()) {
+          if (!earliestFutureOpenUtc || openAtMs < Date.parse(earliestFutureOpenUtc)) {
+            earliestFutureOpenUtc = availability.salesOpenAtUtc;
+          }
+        }
+        continue;
+      }
+
+      // If window is already open, verify there is at least 1 valid seat group before navigating
+      if (isWindowOpen) {
+        const seatGroups = globalThis.SCMatcher.rankSeatGroups(availability, config);
+        if (seatGroups.length === 0) {
+          excludedShowIds.add(show.id);
+          continue;
+        }
+      }
+
+      // FOUND A LIVE TARGET SHOW! Navigate straight to its seat map
+      const targetUrl = `${SITE_ORIGIN}/shows/${encodeURIComponent(show.id)}/seats`;
+      const formattedTime = globalThis.SCMatcher.formatTime12h(show.time);
+      const showSummary = {
+        id: show.id,
+        date: candidate.date,
+        time: show.time,
+        formattedTime,
+        format: show.format,
+        venueId: show.venueId,
+        venueName: candidate.venueName,
+        priceBdt: candidate.effectivePriceBdt
+      };
+
+      const tabId = await openOrReuseStarCineplexTab(targetUrl);
+
+      await setActiveJob({
+        showId: show.id,
+        showSummary,
+        stage: "selecting",
+        tabId,
+        startedAt: Date.now()
+      });
+
+      await setState({
+        status: "selecting",
+        pollCount: nextPollCount,
+        lastPollAt: Date.now(),
+        matchedShow: showSummary,
+        salesOpenAtUtc: availability?.salesOpenAtUtc || null,
+        message: `Locked onto ${candidate.venueName} (${candidate.date} ${formattedTime} ${show.format}) — opening seat map!`
+      });
+
+      clearPollTimer();
+      pollInFlight = false;
+      return;
+    }
+
+    // Shows exist in catalog, but sales window isn't open yet
+    if (earliestFutureOpenUtc) {
+      const secs = Math.max(0, Math.ceil((Date.parse(earliestFutureOpenUtc) - Date.now()) / 1000));
+      await setState({
+        pollCount: nextPollCount,
+        lastPollAt: Date.now(),
+        salesOpenAtUtc: earliestFutureOpenUtc,
+        message: `Shows found! Online sales open in ${secs}s (${ranked[0].venueName} ${ranked[0].date})`
+      });
+    } else {
+      await setState({
+        pollCount: nextPollCount,
+        lastPollAt: Date.now(),
+        message: `Watching (${nextPollCount} checks) — ${ranked.length} show(s) found, waiting for online sales to open...`
+      });
+    }
+  } catch (err) {
+    await setState({
+      lastPollAt: Date.now(),
+      message: `Poll retry: ${err?.message || "Network error"}`
+    });
+  } finally {
+    pollInFlight = false;
+    const latest = await getState();
+    if (latest.status === "polling") {
+      scheduleNextPoll(pollInterval);
+    }
+  }
+}
+
+async function armScheduledDrop() {
+  clearPollTimer();
+  const config = await getConfig();
+  const targetMs = Date.parse(config.scheduledDropIso);
+  if (!Number.isFinite(targetMs)) {
+    await setState({
+      status: "error",
+      message: "Invalid scheduled drop date/time",
+      error: "Please set a valid release drop date & time."
+    });
+    return;
+  }
+
+  const now = Date.now();
+  const wakeMs = targetMs - 6000; // Start fast polling 6 seconds before midnight to beat clock skew
+
+  if (wakeMs <= now) {
+    await startPollingNow();
+    return;
+  }
+
+  await chrome.alarms.clear(ALARM_DROP_WAKE);
+  await chrome.alarms.create(ALARM_DROP_WAKE, { when: wakeMs });
+  await chrome.alarms.create(ALARM_KEEPALIVE, { periodInMinutes: 0.5 });
+
+  await setState({
+    status: "scheduled",
+    message: `Armed for ${new Date(targetMs).toLocaleString()} (wakes 6s early)`,
+    error: null
+  });
+}
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === ALARM_DROP_WAKE) {
+    const state = await getState();
+    if (state.status === "scheduled") {
+      await startPollingNow();
+    }
+  } else if (alarm.name === ALARM_KEEPALIVE) {
+    const state = await getState();
+    if (state.status === "polling" && pollTimer === null && !pollInFlight) {
+      scheduleNextPoll(150);
+    } else if (state.status === "scheduled") {
+      const config = await getConfig();
+      const targetMs = Date.parse(config.scheduledDropIso);
+      if (Number.isFinite(targetMs) && targetMs - Date.now() <= 8000) {
+        await startPollingNow();
+      }
+    } else if (state.status === "idle" || state.status === "done") {
+      await chrome.alarms.clear(ALARM_KEEPALIVE);
+    }
+  }
+});
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  (async () => {
+    try {
+      switch (msg?.type) {
+        case "GET_STATUS": {
+          const [config, state, activeJob] = await Promise.all([
+            getConfig(),
+            getState(),
+            getActiveJob()
+          ]);
+          sendResponse({ ok: true, config, state, activeJob });
+          break;
+        }
+
+        case "SAVE_CONFIG": {
+          const merged = mergeConfig(msg.config);
+          await chrome.storage.local.set({ [STORAGE_KEYS.CONFIG]: merged });
+          sendResponse({ ok: true, config: merged });
+          break;
+        }
+
+        case "START_NOW": {
+          if (msg.config) {
+            await chrome.storage.local.set({ [STORAGE_KEYS.CONFIG]: mergeConfig(msg.config) });
+          }
+          excludedShowIds.clear();
+          await startPollingNow();
+          sendResponse({ ok: true, state: await getState() });
+          break;
+        }
+
+        case "ARM_SCHEDULE": {
+          if (msg.config) {
+            await chrome.storage.local.set({ [STORAGE_KEYS.CONFIG]: mergeConfig(msg.config) });
+          }
+          excludedShowIds.clear();
+          await armScheduledDrop();
+          sendResponse({ ok: true, state: await getState() });
+          break;
+        }
+
+        case "STOP": {
+          await stopAll(msg.reason || "Stopped");
+          sendResponse({ ok: true, state: await getState() });
+          break;
+        }
+
+        case "FETCH_MOVIES": {
+          const url = `${API_BASE}/catalog/api/movies?orgId=${encodeURIComponent(ORG_ID)}&pageSize=60`;
+          const resp = await fetch(url, { cache: "no-store" });
+          if (!resp.ok) throw new Error(`Movies API HTTP ${resp.status}`);
+          const data = await resp.json();
+          const items = Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+          const movies = items.map((m) => ({
+            id: m.id,
+            slug: m.slug,
+            title: m.title?.en || m.title?.bn || m.slug,
+            isNowShowing: Boolean(m.isNowShowing),
+            isUpcoming: Boolean(m.isUpcoming),
+            releaseDate: m.releaseDate || m.localReleaseDate || ""
+          }));
+          sendResponse({ ok: true, movies });
+          break;
+        }
+
+        case "PREVIEW_SHOWS": {
+          const config = msg.config ? mergeConfig(msg.config) : await getConfig();
+          const shows = await fetchMovieShows(config.movieId);
+          const ranked = globalThis.SCMatcher.rankShows(shows, config, new Set());
+          sendResponse({
+            ok: true,
+            totalShows: shows.length,
+            matchedCount: ranked.length,
+            topMatches: ranked.slice(0, 6).map((c) => ({
+              id: c.show.id,
+              date: c.date,
+              time: globalThis.SCMatcher.formatTime12h(c.show.time),
+              rawTime: c.show.time,
+              format: c.show.format,
+              venueName: c.venueName,
+              availableSeats: c.show.availableSeats,
+              priceBdt: c.effectivePriceBdt,
+              timeMatched: c.timeMatched
+            }))
+          });
+          break;
+        }
+
+        case "CONTENT_UPDATE": {
+          const job = await getActiveJob();
+          if (!job) {
+            sendResponse({ ok: true });
+            break;
+          }
+          if (msg.stage) {
+            job.stage = msg.stage;
+            await setActiveJob(job);
+          }
+          await setState({
+            status: msg.status || (await getState()).status,
+            message: msg.message || (await getState()).message,
+            selectedSeats: msg.selectedSeats ?? (await getState()).selectedSeats,
+            error: msg.error ?? null
+          });
+
+          if (msg.notify) {
+            chrome.notifications.create({
+              type: "basic",
+              iconUrl: "icons/icon128.png",
+              title: msg.notifyTitle || "Star Cineplex Ticket Grabber",
+              message: msg.message || "Action needed!"
+            });
+          }
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case "CONTENT_DONE": {
+          await chrome.alarms.clear(ALARM_KEEPALIVE);
+          await setActiveJob(null);
+          await setState({
+            status: "done",
+            message: msg.message || "Payment initiated! Complete payment now.",
+            selectedSeats: msg.selectedSeats ?? (await getState()).selectedSeats,
+            error: null
+          });
+          chrome.notifications.create({
+            type: "basic",
+            iconUrl: "icons/icon128.png",
+            title: "Seats Locked & Payment Ready!",
+            message: msg.message || "Scan Bangla QR / complete payment now!"
+          });
+          sendResponse({ ok: true });
+          break;
+        }
+
+        case "CONTENT_SHOW_FAILED": {
+          const job = await getActiveJob();
+          if (job?.showId) {
+            excludedShowIds.add(job.showId);
+          }
+          await setActiveJob(null);
+          await setState({
+            status: "polling",
+            message: `Show failed (${msg.reason || "unavailable"}) — switching to next priority show...`
+          });
+          await chrome.alarms.create(ALARM_KEEPALIVE, { periodInMinutes: 0.5 });
+          scheduleNextPoll(150);
+          sendResponse({ ok: true });
+          break;
+        }
+
+        default:
+          sendResponse({ ok: false, error: "Unknown message type" });
+      }
+    } catch (err) {
+      sendResponse({ ok: false, error: err?.message || String(err) });
+    }
+  })();
+  return true; // keep async channel open
+});
+
+chrome.runtime.onInstalled.addListener(async () => {
+  const existing = await chrome.storage.local.get(STORAGE_KEYS.CONFIG);
+  if (!existing[STORAGE_KEYS.CONFIG]) {
+    await chrome.storage.local.set({ [STORAGE_KEYS.CONFIG]: DEFAULT_CONFIG });
+  }
+  updateBadge("idle");
+});

@@ -1,0 +1,372 @@
+import { DEFAULT_CONFIG, DOOMSDAY_MOVIE } from "./lib/constants.js";
+
+let config = structuredClone(DEFAULT_CONFIG);
+let state = null;
+let loadedMovies = [DOOMSDAY_MOVIE];
+let saveTimeout = null;
+
+const $ = (id) => document.getElementById(id);
+
+function formatCountdown(ms) {
+  if (ms <= 0) return "00:00:00";
+  const totalSec = Math.floor(ms / 1000);
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function renderStatus() {
+  const st = state?.status || "idle";
+  const badge = $("statusBadge");
+  badge.textContent = st.replace("_", " ").toUpperCase();
+  badge.className = `badge badge-${st}`;
+
+  $("statusMessage").textContent = state?.message || "Ready";
+
+  const isRunning = ["scheduled", "polling", "selecting", "waiting_room", "checkout"].includes(st);
+  $("btnStop").disabled = !isRunning;
+  $("btnStartNow").disabled = st === "polling" || st === "selecting" || st === "checkout";
+  $("btnArm").disabled = st === "polling" || st === "selecting" || st === "checkout";
+
+  const cdRow = $("countdownRow");
+  if (st === "scheduled" && config.scheduledDropIso) {
+    const targetMs = Date.parse(config.scheduledDropIso);
+    if (Number.isFinite(targetMs)) {
+      cdRow.classList.remove("hidden");
+      $("countdownVal").textContent = formatCountdown(targetMs - Date.now());
+      return;
+    }
+  }
+  if (st === "polling" && state?.salesOpenAtUtc) {
+    const openMs = Date.parse(state.salesOpenAtUtc);
+    if (Number.isFinite(openMs) && openMs > Date.now()) {
+      cdRow.classList.remove("hidden");
+      $("countdownVal").textContent = formatCountdown(openMs - Date.now());
+      return;
+    }
+  }
+  cdRow.classList.add("hidden");
+}
+
+function renderMovieOptions() {
+  const sel = $("movieSelect");
+  sel.innerHTML = "";
+  const seen = new Set();
+
+  // Always include currently configured movie + Avengers: Doomsday
+  const baseList = [];
+  if (config.movieId) {
+    baseList.push({
+      id: config.movieId,
+      slug: config.movieSlug || "",
+      title: config.movieTitle || config.movieSlug || config.movieId,
+      isUpcoming: config.movieId === DOOMSDAY_MOVIE.id,
+      releaseDate: config.movieId === DOOMSDAY_MOVIE.id ? DOOMSDAY_MOVIE.releaseDate : ""
+    });
+  }
+  baseList.push(DOOMSDAY_MOVIE, ...loadedMovies);
+
+  for (const m of baseList) {
+    if (!m || !m.id || seen.has(m.id)) continue;
+    seen.add(m.id);
+    const opt = document.createElement("option");
+    opt.value = m.id;
+    const tag = m.isNowShowing ? "Now Showing" : m.isUpcoming ? "Coming Soon" : "";
+    const rel = m.releaseDate ? ` · ${String(m.releaseDate).slice(0, 10)}` : "";
+    opt.textContent = `${m.title}${tag ? ` (${tag}${rel})` : ""}`;
+    opt.dataset.slug = m.slug || "";
+    opt.dataset.title = m.title || "";
+    opt.dataset.releaseDate = m.releaseDate ? String(m.releaseDate).slice(0, 10) : "";
+    sel.appendChild(opt);
+  }
+  sel.value = config.movieId;
+}
+
+function renderVenues() {
+  const list = $("venueList");
+  list.innerHTML = "";
+
+  config.venues.forEach((venue, idx) => {
+    const card = document.createElement("div");
+    card.className = `venue-card${venue.enabled ? "" : " disabled"}`;
+
+    const timesValue = Array.isArray(venue.preferredTimes) ? venue.preferredTimes.join(", ") : "";
+    const maxPriceVal = venue.maxPriceBdt ? String(venue.maxPriceBdt) : "";
+
+    card.innerHTML = `
+      <div class="venue-top">
+        <label class="venue-left" style="margin-bottom:0;cursor:pointer;">
+          <input type="checkbox" class="v-enable" ${venue.enabled ? "checked" : ""} />
+          <span class="venue-rank">#${idx + 1}</span>
+          <span class="venue-name" title="${venue.name}">${venue.shortName || venue.name}</span>
+        </label>
+        <div class="venue-arrows">
+          <button type="button" class="arrow-btn v-up" ${idx === 0 ? "disabled" : ""} title="Move higher priority">&#9650;</button>
+          <button type="button" class="arrow-btn v-down" ${idx === config.venues.length - 1 ? "disabled" : ""} title="Move lower priority">&#9660;</button>
+        </div>
+      </div>
+      <div class="venue-inputs">
+        <input type="text" class="v-times" value="${timesValue.replace(/"/g, "&quot;")}" placeholder="Preferred times (e.g. 7:00 PM, 3:45 PM, evening)" />
+        <input type="number" class="v-maxprice" value="${maxPriceVal}" min="0" step="50" placeholder="Max ৳" title="Optional max ticket price in BDT for this venue" />
+      </div>
+    `;
+
+    card.querySelector(".v-enable").addEventListener("change", (e) => {
+      config.venues[idx].enabled = e.target.checked;
+      card.classList.toggle("disabled", !e.target.checked);
+      scheduleSave();
+    });
+
+    card.querySelector(".v-up").addEventListener("click", () => {
+      if (idx === 0) return;
+      [config.venues[idx - 1], config.venues[idx]] = [config.venues[idx], config.venues[idx - 1]];
+      renderVenues();
+      scheduleSave();
+    });
+
+    card.querySelector(".v-down").addEventListener("click", () => {
+      if (idx >= config.venues.length - 1) return;
+      [config.venues[idx + 1], config.venues[idx]] = [config.venues[idx], config.venues[idx + 1]];
+      renderVenues();
+      scheduleSave();
+    });
+
+    card.querySelector(".v-times").addEventListener("input", (e) => {
+      config.venues[idx].preferredTimes = e.target.value
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      scheduleSave();
+    });
+
+    card.querySelector(".v-maxprice").addEventListener("input", (e) => {
+      const n = Number(e.target.value);
+      config.venues[idx].maxPriceBdt = Number.isFinite(n) && n > 0 ? n : null;
+      scheduleSave();
+    });
+
+    list.appendChild(card);
+  });
+}
+
+function populateForm() {
+  renderMovieOptions();
+  $("minDate").value = config.minDate || "";
+  $("maxDate").value = config.maxDate || "";
+  $("scheduledDropIso").value = (config.scheduledDropIso || "").slice(0, 19);
+  $("formatPreference").value = config.formatPreference || "any";
+  $("pollIntervalMs").value = config.pollIntervalMs || 300;
+  $("strictTimeMatch").checked = Boolean(config.strictTimeMatch);
+
+  $("seatCount").value = String(config.seatCount || 1);
+  $("preferredCategory").value =
+    (Array.isArray(config.preferredCategories) && config.preferredCategories[0]) || "premium";
+  $("allowCategoryFallback").checked = config.allowCategoryFallback !== false;
+  $("seatCenterMode").value = config.seatCenterMode || "category-center";
+
+  const pmVal = config.paymentMethod === "cards" ? "cards" : "banglaqr";
+  const radio = document.querySelector(`input[name="paymentMethod"][value="${pmVal}"]`);
+  if (radio) radio.checked = true;
+
+  $("mobileNumber").value = config.mobileNumber || "";
+  $("globalMaxPriceBdt").value = config.globalMaxPriceBdt ? String(config.globalMaxPriceBdt) : "";
+  $("dryRun").checked = Boolean(config.dryRun);
+  $("soundAlerts").checked = config.soundAlerts !== false;
+
+  renderVenues();
+}
+
+function readFormIntoConfig() {
+  const sel = $("movieSelect");
+  const opt = sel.options[sel.selectedIndex];
+  if (opt) {
+    config.movieId = opt.value;
+    config.movieSlug = opt.dataset.slug || config.movieSlug;
+    config.movieTitle = opt.dataset.title || opt.textContent;
+  }
+  config.minDate = $("minDate").value || "";
+  config.maxDate = $("maxDate").value || "";
+  config.scheduledDropIso = $("scheduledDropIso").value || "";
+  config.formatPreference = $("formatPreference").value || "any";
+  config.pollIntervalMs = Math.max(200, Math.min(5000, Number($("pollIntervalMs").value) || 300));
+  config.strictTimeMatch = $("strictTimeMatch").checked;
+
+  config.seatCount = Math.max(1, Math.min(6, Number($("seatCount").value) || 1));
+  config.preferredCategories = [$("preferredCategory").value || "premium"];
+  config.allowCategoryFallback = $("allowCategoryFallback").checked;
+  config.seatCenterMode = $("seatCenterMode").value || "category-center";
+
+  const checkedPm = document.querySelector('input[name="paymentMethod"]:checked');
+  config.paymentMethod = checkedPm ? checkedPm.value : "banglaqr";
+  config.mobileNumber = $("mobileNumber").value.trim();
+  const gm = Number($("globalMaxPriceBdt").value);
+  config.globalMaxPriceBdt = Number.isFinite(gm) && gm > 0 ? gm : null;
+  config.dryRun = $("dryRun").checked;
+  config.soundAlerts = $("soundAlerts").checked;
+}
+
+function scheduleSave() {
+  $("saveIndicator").textContent = "Saving...";
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(async () => {
+    readFormIntoConfig();
+    await chrome.runtime.sendMessage({ type: "SAVE_CONFIG", config });
+    $("saveIndicator").textContent = "Saved";
+  }, 180);
+}
+
+async function refreshStatus() {
+  const resp = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
+  if (resp?.ok) {
+    state = resp.state;
+    renderStatus();
+  }
+}
+
+async function init() {
+  const resp = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
+  if (resp?.ok) {
+    config = resp.config;
+    state = resp.state;
+  }
+  populateForm();
+  renderStatus();
+
+  // Tabs
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+
+  // Auto-save form controls
+  [
+    "minDate",
+    "maxDate",
+    "scheduledDropIso",
+    "formatPreference",
+    "pollIntervalMs",
+    "strictTimeMatch",
+    "seatCount",
+    "preferredCategory",
+    "allowCategoryFallback",
+    "seatCenterMode",
+    "mobileNumber",
+    "globalMaxPriceBdt",
+    "dryRun",
+    "soundAlerts"
+  ].forEach((id) => {
+    const el = $(id);
+    el.addEventListener("change", scheduleSave);
+    if (el.tagName === "INPUT" && el.type !== "checkbox") {
+      el.addEventListener("input", scheduleSave);
+    }
+  });
+
+  document.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+    r.addEventListener("change", scheduleSave);
+  });
+
+  $("movieSelect").addEventListener("change", () => {
+    const sel = $("movieSelect");
+    const opt = sel.options[sel.selectedIndex];
+    if (opt?.dataset.releaseDate) {
+      // If user switches to Avengers: Doomsday, default minDate to its releaseDate;
+      // if switching to a Now Showing movie, set minDate to today
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      $("minDate").value =
+        opt.dataset.releaseDate > todayStr ? opt.dataset.releaseDate : todayStr;
+    }
+    scheduleSave();
+  });
+
+  $("btnRefreshMovies").addEventListener("click", async () => {
+    const btn = $("btnRefreshMovies");
+    btn.textContent = "Loading...";
+    const res = await chrome.runtime.sendMessage({ type: "FETCH_MOVIES" });
+    if (res?.ok && Array.isArray(res.movies)) {
+      loadedMovies = res.movies.sort((a, b) => {
+        if (a.id === DOOMSDAY_MOVIE.id) return -1;
+        if (b.id === DOOMSDAY_MOVIE.id) return 1;
+        if (a.isNowShowing !== b.isNowShowing) return a.isNowShowing ? -1 : 1;
+        return a.title.localeCompare(b.title);
+      });
+      renderMovieOptions();
+      btn.textContent = `Loaded (${res.movies.length})`;
+    } else {
+      btn.textContent = "Retry load";
+    }
+  });
+
+  $("btnPreview").addEventListener("click", async () => {
+    readFormIntoConfig();
+    const list = $("previewList");
+    list.innerHTML = `<span class="muted">Checking live shows...</span>`;
+    const res = await chrome.runtime.sendMessage({ type: "PREVIEW_SHOWS", config });
+    if (!res?.ok) {
+      list.innerHTML = `<span style="color:#fca5a5;">Error: ${res?.error || "Failed"}</span>`;
+      return;
+    }
+    if (res.matchedCount === 0) {
+      list.innerHTML = `<span class="muted">No sellable matching shows live yet (${res.totalShows} raw shows in catalog).</span>`;
+      return;
+    }
+    list.innerHTML = "";
+    res.topMatches.forEach((m, i) => {
+      const row = document.createElement("div");
+      row.className = "preview-item";
+      const priceTxt = m.priceBdt ? `৳${m.priceBdt}` : "";
+      row.innerHTML = `
+        <div>
+          <span class="rank-tag">#${i + 1}</span>
+          <strong>${m.date}</strong> · ${m.venueName}
+          <div class="muted">${m.time} · ${m.format} ${priceTxt ? `· from ${priceTxt}` : ""} · ${m.availableSeats} seats</div>
+        </div>
+      `;
+      list.appendChild(row);
+    });
+  });
+
+  $("btnStartNow").addEventListener("click", async () => {
+    readFormIntoConfig();
+    const res = await chrome.runtime.sendMessage({ type: "START_NOW", config });
+    if (res?.ok) {
+      state = res.state;
+      renderStatus();
+    }
+  });
+
+  $("btnArm").addEventListener("click", async () => {
+    readFormIntoConfig();
+    const res = await chrome.runtime.sendMessage({ type: "ARM_SCHEDULE", config });
+    if (res?.ok) {
+      state = res.state;
+      renderStatus();
+    }
+  });
+
+  $("btnStop").addEventListener("click", async () => {
+    const res = await chrome.runtime.sendMessage({ type: "STOP", reason: "Stopped from popup" });
+    if (res?.ok) {
+      state = res.state;
+      renderStatus();
+    }
+  });
+
+  $("btnResetDefaults").addEventListener("click", async () => {
+    config = structuredClone(DEFAULT_CONFIG);
+    await chrome.runtime.sendMessage({ type: "SAVE_CONFIG", config });
+    populateForm();
+    $("saveIndicator").textContent = "Defaults restored";
+  });
+
+  // Live poll status & countdown every second while popup is open
+  setInterval(refreshStatus, 1000);
+}
+
+init();

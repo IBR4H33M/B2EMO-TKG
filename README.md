@@ -1,0 +1,53 @@
+# Star Cineplex Ticket Grabber (Chrome Extension)
+
+A fast, Manifest V3 Chrome Extension built for **Star Cineplex** (`starcineplex.com`) to catch midnight ticket drops (pre-configured for **Avengers: Doomsday**).
+
+## Why a Chrome Extension?
+Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/shows/{showId}/lock-seats`) to your **browser session cookies and browser device key (`deviceProof`)**, and may enable a **Waiting Room / Cloudflare Turnstile** for major releases. Running directly inside Chrome gives you:
+- **Sub-second API polling** (`api.kichole.com/inventory/api/shows`) instead of reloading full web pages.
+- **Direct jump** to `https://starcineplex.com/shows/{showId}/seats` the moment a matching show goes live.
+- **Valid device-bound seat locks** inside your logged-in browser session.
+- **Instant audio & notification alerts** if a Waiting Room, Turnstile check, or Sign-In screen appears (it waits safely while you complete verification, then resumes automatically).
+
+---
+
+## Install in Chrome (1 minute)
+
+1. Open Google Chrome and navigate to `chrome://extensions/`.
+2. Enable **Developer mode** (top-right toggle).
+3. Click **Load unpacked** and select this folder:
+   `c:\projects\web projects\ticket grabber`
+4. Pin **Star Cineplex Ticket Grabber** to your Chrome toolbar for quick access.
+
+---
+
+## Setup Before Release Night (Recommended Dry-Run)
+
+1. **Log in to Star Cineplex first:** Visit [starcineplex.com](https://starcineplex.com) and sign in to your account so checkout never pauses for login.
+2. **Test safely today using Dry-Run Mode:**
+   - Open the extension popup.
+   - In **Target & Drop**, click **Load live movies** and pick a currently showing movie (e.g., *The Hunger Games*).
+   - Set **Earliest Show Date** to tomorrow and click **Check Matching Shows** to verify your venue/timeslot ranking.
+   - In **Seats & Pay**, enable **Dry-Run Test Mode** (stops right *before* clicking `Pay ৳...`).
+   - Click **Grab Now**. Watch it jump straight to the seat map, pick the middlest seat(s), click **Continue**, select **Bangla QR**, tick Terms & Conditions, and highlight the `Pay ৳...` button without initiating payment.
+   - Click **CANCEL AND RELEASE MY SEATS** on the Star Cineplex checkout page when done testing.
+
+---
+
+## Arming for Avengers: Doomsday (12:00 AM Drop)
+
+1. **Target & Drop tab:**
+   - Select **Avengers: Doomsday**.
+   - Set **Earliest Show Date** to `2026-12-18` (strictly grabs the earliest available date on or after this date).
+   - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` (local time — wakes **6 seconds early** at `23:59:54` to beat clock skew).
+2. **Venues & Times tab:**
+   - Check/uncheck branches and use `▲` / `▼` to set your exact **venue priority**.
+   - Enter comma-separated preferred time slots per venue in priority order (e.g. `7:00 PM, 3:45 PM, evening` or `19:00, 15:45`).
+   - Optionally set **Max ৳** per venue (e.g. `900` to automatically skip ৳1,800 Royal/VIP halls).
+3. **Seats & Pay tab:**
+   - Choose seat count (`1` by default, up to `6` adjacent seats without splitting across aisles).
+   - Choose preferred seat category (`Premium` default) and center strategy (`Exact middle of preferred category` default).
+   - Confirm **Payment Method** (`Bangla QR` default, or switch to `Cards & more`).
+   - Optionally enter your **Mobile Number** (or leave blank to keep your account's pre-filled number).
+   - **Uncheck Dry-Run Test Mode** so it clicks `Pay ৳...` and stops there for you to scan the QR / pay.
+4. Keep Chrome open and signed in on `starcineplex.com`, then click **Arm Drop** (or **Grab Now** a minute before midnight).

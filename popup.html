@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Cineplex Ticket Grabber</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Star Cineplex Grabber</h1>
+        <p class="subtitle">Fast priority ticket assistant</p>
+      </div>
+    </div>
+    <span id="statusBadge" class="badge badge-idle">IDLE</span>
+  </header>
+
+  <section class="status-panel">
+    <div id="statusMessage" class="status-msg">Ready</div>
+    <div id="countdownRow" class="countdown-row hidden">
+      <span>Countdown:</span>
+      <strong id="countdownVal">--:--:--</strong>
+    </div>
+    <div class="action-row">
+      <button id="btnArm" class="btn btn-amber" title="Wait until 6 seconds before scheduled release time, then start fast polling">Arm Drop</button>
+      <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
+      <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="target">Target &amp; Drop</button>
+    <button class="tab" data-tab="venues">Venues &amp; Times</button>
+    <button class="tab" data-tab="seats">Seats &amp; Pay</button>
+  </nav>
+
+  <!-- TAB 1: TARGET & DROP -->
+  <main class="tab-panel active" id="tab-target">
+    <div class="field">
+      <div class="field-head">
+        <label for="movieSelect">Target Movie</label>
+        <button id="btnRefreshMovies" class="link-btn" type="button">Load live movies</button>
+      </div>
+      <select id="movieSelect">
+        <option value="644a3bb9-0dca-4b45-87b4-f86c90936dc5">Avengers: Doomsday (Coming Soon · 2026-12-18)</option>
+      </select>
+      <div class="hint">Pre-loaded with <strong>Avengers: Doomsday</strong>. Click "Load live movies" to test on a currently showing movie.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="minDate">Earliest Show Date</label>
+        <input id="minDate" type="date" />
+      </div>
+      <div class="field">
+        <label for="maxDate">Latest Date (optional)</label>
+        <input id="maxDate" type="date" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="scheduledDropIso">Scheduled Drop Time (Local)</label>
+      <input id="scheduledDropIso" type="datetime-local" step="1" />
+      <div class="hint">For a 12:00 AM drop on Dec 17, set <code>2026-12-17 00:00:00</code>. Extension wakes 6s early.</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="formatPreference">Format Priority</label>
+        <select id="formatPreference">
+          <option value="any">Any (2D / 3D)</option>
+          <option value="3D-first">Prefer 3D, fallback 2D</option>
+          <option value="2D-first">Prefer 2D, fallback 3D</option>
+          <option value="3D-only">3D Only</option>
+          <option value="2D-only">2D Only</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="pollIntervalMs">Poll Speed (ms)</label>
+        <input id="pollIntervalMs" type="number" min="200" max="5000" step="50" value="300" />
+      </div>
+    </div>
+
+    <div class="preview-box">
+      <div class="field-head">
+        <span class="preview-title">Live Priority Preview</span>
+        <button id="btnPreview" class="btn btn-ghost btn-sm" type="button">Check Matching Shows</button>
+      </div>
+      <div id="previewList" class="preview-list">
+        <span class="muted">Click "Check Matching Shows" to verify your rules against live API data.</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- TAB 2: VENUES & TIMES -->
+  <main class="tab-panel" id="tab-venues">
+    <div class="venues-toolbar">
+      <div class="hint">
+        Priority order: <strong>Earliest Date</strong> &rarr; <strong>Top Venue</strong> &rarr; <strong>Listed Times</strong>.
+        Use <code>7:00 PM, 3:45 PM</code>, <code>19:00</code>, or <code>evening, afternoon</code>.
+      </div>
+      <label class="checkbox-row">
+        <input id="strictTimeMatch" type="checkbox" />
+        <span>Strict time match (skip venue if none of its listed times match)</span>
+      </label>
+    </div>
+    <div id="venueList" class="venue-list"></div>
+  </main>
+
+  <!-- TAB 3: SEATS & PAY -->
+  <main class="tab-panel" id="tab-seats">
+    <div class="grid-2">
+      <div class="field">
+        <label for="seatCount">Number of Seats</label>
+        <select id="seatCount">
+          <option value="1">1 seat</option>
+          <option value="2">2 adjacent seats</option>
+          <option value="3">3 adjacent seats</option>
+          <option value="4">4 adjacent seats</option>
+          <option value="5">5 adjacent seats</option>
+          <option value="6">6 adjacent seats</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="preferredCategory">Preferred Category</label>
+        <select id="preferredCategory">
+          <option value="premium">Premium</option>
+          <option value="semi-recliner">Semi Recliner</option>
+          <option value="regular">Regular</option>
+          <option value="standard">Standard</option>
+          <option value="royal">Royal</option>
+          <option value="vip">VIP</option>
+          <option value="lounger">Lounger</option>
+          <option value="couple">Couple</option>
+        </select>
+      </div>
+    </div>
+
+    <label class="checkbox-row">
+      <input id="allowCategoryFallback" type="checkbox" />
+      <span>Fallback to other seat categories if preferred category is full</span>
+    </label>
+
+    <div class="field">
+      <label for="seatCenterMode">Middlest Seat Strategy</label>
+      <select id="seatCenterMode">
+        <option value="category-center">Exact middle of preferred category (Recommended)</option>
+        <option value="back-center">Back-center sweet spot (~58% row, center col)</option>
+        <option value="hall-center">Exact geometric center of whole hall</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Payment Method (auto-selected before pressing Pay)</label>
+      <div class="radio-cards">
+        <label class="radio-card">
+          <input type="radio" name="paymentMethod" value="banglaqr" checked />
+          <span><strong>Bangla QR</strong><small>Default</small></span>
+        </label>
+        <label class="radio-card">
+          <input type="radio" name="paymentMethod" value="cards" />
+          <span><strong>Cards &amp; more</strong><small>Visa / MFS</small></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="mobileNumber">Mobile Number for e-ticket (optional)</label>
+      <input id="mobileNumber" type="tel" placeholder="Leave blank to use account's pre-filled number" />
+    </div>
+
+    <div class="field">
+      <label for="globalMaxPriceBdt">Global Max Ticket Price ৳ (optional)</label>
+      <input id="globalMaxPriceBdt" type="number" min="0" step="50" placeholder="e.g. 900 (skips ৳1,800 Royal halls)" />
+    </div>
+
+    <label class="checkbox-row highlight-row">
+      <input id="dryRun" type="checkbox" />
+      <span><strong>Dry-Run Test Mode</strong> — stop right BEFORE clicking "Pay ৳..."</span>
+    </label>
+
+    <label class="checkbox-row">
+      <input id="soundAlerts" type="checkbox" checked />
+      <span>Play audio chime on Waiting Room / Turnstile &amp; Payment Ready</span>
+    </label>
+
+    <div class="callout">
+      <strong>Tip:</strong> Sign in to <a href="https://starcineplex.com" target="_blank">starcineplex.com</a> before midnight so seat locking &amp; checkout never pause for login.
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span id="saveIndicator" class="save-ind">All settings auto-saved</span>
+    <button id="btnResetDefaults" class="link-btn muted-link" type="button">Reset defaults</button>
+  </footer>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
