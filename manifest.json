@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Star Cineplex Ticket Grabber",
+  "name": "B2EMO-TKG",
   "version": "1.0.0",
-  "description": "Fast, priority-based ticket grabber for Star Cineplex (earliest date, venue & timeslot priority, middlest seat, Bangla QR / Cards checkout assist).",
+  "description": "B2EMO-TKG: Fast, priority-based ticket grabber extension (earliest date, venue & timeslot priority, middlest seat, checkout assist).",
   "permissions": [
     "storage",
     "tabs",
@@ -19,15 +19,17 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Star Cineplex Ticket Grabber",
+    "default_title": "B2EMO-TKG",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },

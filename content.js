@@ -82,7 +82,7 @@
     });
     hudEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
-        <strong style="color:#d8b4fe;font-size:12px;">Star Cineplex Grabber</strong>
+        <strong style="color:#d8b4fe;font-size:12px;">B2EMO-TKG</strong>
         <button id="sc-hud-stop" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;">STOP</button>
       </div>
       <div id="sc-hud-msg" style="color:#e9d5ff;">Active...</div>

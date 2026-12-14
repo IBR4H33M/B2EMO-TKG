@@ -465,7 +465,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             chrome.notifications.create({
               type: "basic",
               iconUrl: "icons/icon128.png",
-              title: msg.notifyTitle || "Star Cineplex Ticket Grabber",
+              title: msg.notifyTitle || "B2EMO-TKG",
               message: msg.message || "Action needed!"
             });
           }
