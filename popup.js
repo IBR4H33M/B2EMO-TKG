@@ -173,9 +173,13 @@ function populateForm() {
   $("strictTimeMatch").checked = Boolean(config.strictTimeMatch);
 
   $("seatCount").value = String(config.seatCount || 1);
-  $("preferredCategory").value =
-    (Array.isArray(config.preferredCategories) && config.preferredCategories[0]) || "premium";
+  const firstCat =
+    Array.isArray(config.preferredCategories) && config.preferredCategories.length > 0
+      ? config.preferredCategories[0]
+      : "any";
+  $("preferredCategory").value = firstCat;
   $("allowCategoryFallback").checked = config.allowCategoryFallback !== false;
+  $("allowCategoryFallback").disabled = firstCat === "any";
   $("seatCenterMode").value = config.seatCenterMode || "category-center";
 
   const pmVal = config.paymentMethod === "cards" ? "cards" : "banglaqr";
@@ -206,7 +210,9 @@ function readFormIntoConfig() {
   config.strictTimeMatch = $("strictTimeMatch").checked;
 
   config.seatCount = Math.max(1, Math.min(6, Number($("seatCount").value) || 1));
-  config.preferredCategories = [$("preferredCategory").value || "premium"];
+  const selectedCat = $("preferredCategory").value || "premium";
+  config.preferredCategories = selectedCat === "any" ? [] : [selectedCat];
+  $("allowCategoryFallback").disabled = selectedCat === "any";
   config.allowCategoryFallback = $("allowCategoryFallback").checked;
   config.seatCenterMode = $("seatCenterMode").value || "category-center";
 

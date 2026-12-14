@@ -230,7 +230,10 @@ async function runPollCycle() {
 
       // If window is already open, verify there is at least 1 valid seat group before navigating
       if (isWindowOpen) {
-        const seatGroups = globalThis.SCMatcher.rankSeatGroups(availability, config);
+        const seatGroups = globalThis.SCMatcher.rankSeatGroups(
+          { ...availability, pricing: show.pricing, venueId: show.venueId },
+          config
+        );
         if (seatGroups.length === 0) {
           excludedShowIds.add(show.id);
           continue;
@@ -248,7 +251,8 @@ async function runPollCycle() {
         format: show.format,
         venueId: show.venueId,
         venueName: candidate.venueName,
-        priceBdt: candidate.effectivePriceBdt
+        priceBdt: candidate.effectivePriceBdt,
+        pricing: Array.isArray(show.pricing) ? show.pricing : []
       };
 
       const tabId = await openOrReuseStarCineplexTab(targetUrl);

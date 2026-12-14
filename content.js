@@ -15,6 +15,8 @@
   let lastPath = "";
   let waitingRoomNotified = false;
   let loginNotified = false;
+  let checkoutHandledKey = "";
+  let mobileNotifiedKey = "";
   let hudEl = null;
   let hudSpinnerTimer = null;
   let hudSpinnerIdx = 0;
@@ -398,7 +400,14 @@
           return;
         }
 
-        const groups = window.SCMatcher.rankSeatGroups(availability, config);
+        const groups = window.SCMatcher.rankSeatGroups(
+          {
+            ...availability,
+            pricing: job.showSummary?.pricing || availability?.pricing,
+            venueId: job.showSummary?.venueId || availability?.venueId
+          },
+          config
+        );
         if (groups.length === 0) {
           updateHud("No matching available seats in this show — falling back...", "#BD7338");
           await chrome.runtime.sendMessage({
@@ -499,14 +508,17 @@
             return;
           }
           if (isSignInScreen()) {
-            playBeep("attention");
-            updateHud("Sign in required to lock seats! Sign in now.", "#8A332A");
-            await reportUpdate({
-              status: "waiting_room",
-              message: "Sign in required to proceed to checkout!",
-              notify: true,
-              notifyTitle: "Sign In Required!"
-            });
+            if (!loginNotified) {
+              loginNotified = true;
+              playBeep("attention");
+              updateHud("Sign in required to lock seats! Sign in now.", "#8A332A");
+              await reportUpdate({
+                status: "waiting_room",
+                message: "Sign in required to proceed to checkout!",
+                notify: true,
+                notifyTitle: "Sign In Required!"
+              });
+            }
             return;
           }
           const alertText = Array.from(document.querySelectorAll('[role="alert"]'))
@@ -603,6 +615,24 @@
       if (!job || !config) return;
       if (job.stage === "done") return;
 
+      const jobKey = String(job.startedAt || job.showId || "active");
+      if (checkoutHandledKey === jobKey) return;
+
+      if (isSignInScreen()) {
+        if (!loginNotified) {
+          loginNotified = true;
+          playBeep("attention");
+          updateHud("Sign in required at checkout! Please sign in now.", "#8A332A");
+          await reportUpdate({
+            status: "waiting_room",
+            message: "Sign in required at checkout!",
+            notify: true,
+            notifyTitle: "Sign In Required!"
+          });
+        }
+        return;
+      }
+
       updateHud("On checkout — configuring payment method & terms...", "#9C5C29");
 
       // Wait up to 15s for checkout UI (Pay button + payment methods) to finish hydrating
@@ -615,14 +645,17 @@
           return;
         }
         if (isSignInScreen()) {
-          playBeep("attention");
-          updateHud("Sign in required at checkout! Please sign in now.", "#8A332A");
-          await reportUpdate({
-            status: "waiting_room",
-            message: "Sign in required at checkout!",
-            notify: true,
-            notifyTitle: "Sign In Required!"
-          });
+          if (!loginNotified) {
+            loginNotified = true;
+            playBeep("attention");
+            updateHud("Sign in required at checkout! Please sign in now.", "#8A332A");
+            await reportUpdate({
+              status: "waiting_room",
+              message: "Sign in required at checkout!",
+              notify: true,
+              notifyTitle: "Sign In Required!"
+            });
+          }
           return;
         }
         payBtn = findPayButton();
@@ -632,7 +665,8 @@
       }
 
       if (!payBtn) {
-        updateHud("Checkout form did not load in time — please complete manually!", "#BD7338");
+        checkoutHandledKey = jobKey;
+        updateHud("Checkout form did not load in time — please complete manually!", "#BD7338", false);
         playBeep("attention");
         return;
       }
@@ -670,20 +704,30 @@
           await sleep(100);
         }
         if (!mobileInput.value.trim()) {
-          playBeep("attention");
+          // Stop re-running checkout automation while user types their phone number, and notify ONLY ONCE
+          checkoutHandledKey = jobKey;
+          mobileInput.focus();
           updateHud(
             "Mobile number is empty! Enter your phone number & click Pay.",
-            "#BD7338"
+            "#BD7338",
+            false
           );
-          await reportUpdate({
-            status: "checkout",
-            message: "Mobile number required before clicking Pay!",
-            notify: true,
-            notifyTitle: "Enter Mobile Number!"
-          });
+          if (mobileNotifiedKey !== jobKey) {
+            mobileNotifiedKey = jobKey;
+            playBeep("attention");
+            await reportUpdate({
+              status: "checkout",
+              message: "Mobile number required — enter phone & click Pay!",
+              notify: true,
+              notifyTitle: "Enter Mobile Number!"
+            });
+          }
           return;
         }
       }
+
+      // Mark handled so the 200ms route watcher never re-enters checkout for this job
+      checkoutHandledKey = jobKey;
 
       // 4. Dry-Run check vs Click Pay and STOP
       if (config.dryRun) {
@@ -709,7 +753,7 @@
 
       if (!payBtn || payBtn.disabled) {
         playBeep("attention");
-        updateHud("Pay button is still disabled — check form fields & click Pay!", "#BD7338");
+        updateHud("Pay button is still disabled — check form fields & click Pay!", "#BD7338", false);
         return;
       }
 
@@ -732,9 +776,13 @@
   async function checkCurrentRoute() {
     const { job } = await loadJobAndConfig();
     if (!job) {
+      checkoutHandledKey = "";
+      mobileNotifiedKey = "";
       if (hudEl) removeHud();
       return;
     }
+
+    const jobKey = String(job.startedAt || job.showId || "active");
 
     const path = location.pathname;
     if (path !== lastPath) {
@@ -753,7 +801,7 @@
     }
 
     if (path.startsWith("/checkout")) {
-      if (!checkoutFlowRunning) {
+      if (!checkoutFlowRunning && checkoutHandledKey !== jobKey) {
         runCheckoutFlow();
       }
       return;
