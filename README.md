@@ -1,6 +1,6 @@
 # B2EMO-TKG
 
-**B2EMO-TKG** — a fast, Manifest V3 Chrome Extension ticket grabber built for **Star Cineplex** (`starcineplex.com`) to catch midnight ticket drops (pre-configured for **Avengers: Doomsday**).
+**B2EMO-TKG** is a fast, Manifest V3 Chrome Extension ticket grabber built for **Star Cineplex** (`starcineplex.com`) to catch midnight ticket drops (pre-configured for **Avengers: Doomsday**).
 
 ## Why a Chrome Extension?
 Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/shows/{showId}/lock-seats`) to your **browser session cookies and browser device key (`deviceProof`)**, and may enable a **Waiting Room / Cloudflare Turnstile** for major releases. Running directly inside Chrome gives you:
