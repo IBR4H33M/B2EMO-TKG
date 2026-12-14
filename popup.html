@@ -39,7 +39,7 @@
       <strong id="countdownVal">--:--:--</strong>
     </div>
     <div class="action-row">
-      <button id="btnArm" class="btn btn-amber" title="Wait until 15 minutes before scheduled release time, then start polling">Arm Drop</button>
+      <button id="btnArm" class="btn btn-amber" title="Wait until your chosen pre-drop lead time before Scheduled Drop Time, then start polling">Arm Drop</button>
       <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
       <button id="btnHelp" class="btn btn-help" type="button" title="Quick Help &amp; Setup Guide">?</button>
       <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
@@ -54,7 +54,7 @@
         <div class="help-section">
           <strong>Buttons:</strong>
           <ul>
-            <li><strong>Arm Drop:</strong> Waits quietly until 15 minutes before your <em>Scheduled Drop Time</em>, then starts polling automatically.</li>
+            <li><strong>Arm Drop:</strong> Waits quietly until your chosen pre-drop lead time before <em>Scheduled Drop Time</em>, then starts polling automatically.</li>
             <li><strong>Grab Now:</strong> Starts polling immediately right now (great when tickets could drop any second or for live testing).</li>
             <li><strong>Stop:</strong> Immediately halts polling and cancels active page automation.</li>
           </ul>
@@ -105,11 +105,29 @@
       </div>
     </div>
 
-    <div class="field">
-      <label for="scheduledDropIso">Scheduled Drop Time (Local)</label>
-      <input id="scheduledDropIso" type="datetime-local" step="1" />
-      <div class="hint">For a 12:00 AM drop on Dec 17, set <code>2026-12-17 00:00:00</code>. Polling starts 15m early (11:45 PM).</div>
+    <label class="checkbox-row">
+      <input id="onlyEarliestDate" type="checkbox" />
+      <span>Book only for this date</span>
+    </label>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="scheduledDropIso">Scheduled Drop Time (Local)</label>
+        <input id="scheduledDropIso" type="datetime-local" step="1" />
+      </div>
+      <div class="field">
+        <label for="preDropMinutes">Start Polling Early</label>
+        <select id="preDropMinutes">
+          <option value="5">5 minutes before</option>
+          <option value="10">10 minutes before</option>
+          <option value="15" selected>15 minutes before</option>
+          <option value="20">20 minutes before</option>
+          <option value="25">25 minutes before</option>
+          <option value="30">30 minutes before</option>
+        </select>
+      </div>
     </div>
+    <div id="pollStartPreview" class="poll-start-preview">B2EMO starts polling from --</div>
 
     <div class="grid-2">
       <div class="field">

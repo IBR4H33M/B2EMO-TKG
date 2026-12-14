@@ -202,6 +202,7 @@ function addDaysToDateStr(dateStr, days) {
 function syncDateConstraints() {
   const minEl = $("minDate");
   const maxEl = $("maxDate");
+  const onlyEarliest = $("onlyEarliestDate").checked;
   const tomorrowStr = getTomorrowDateStr();
 
   minEl.min = tomorrowStr;
@@ -211,9 +212,35 @@ function syncDateConstraints() {
 
   const minLatestStr = addDaysToDateStr(minEl.value, 1);
   maxEl.min = minLatestStr;
-  if (maxEl.value && maxEl.value < minLatestStr) {
+  maxEl.disabled = onlyEarliest;
+  if (onlyEarliest || (maxEl.value && maxEl.value < minLatestStr)) {
     maxEl.value = "";
   }
+}
+
+function updatePollStartPreview() {
+  const previewEl = $("pollStartPreview");
+  if (!previewEl) return;
+  const dropIso = $("scheduledDropIso").value;
+  const leadMin = Math.max(5, Math.min(30, Number($("preDropMinutes").value) || 15));
+  const dropMs = Date.parse(dropIso);
+  if (!Number.isFinite(dropMs)) {
+    previewEl.textContent = "B2EMO starts polling from (set a valid drop time)";
+    return;
+  }
+  const startDate = new Date(dropMs - leadMin * 60 * 1000);
+  const timeStr = startDate.toLocaleTimeString([], {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+  const dateStr = startDate.toLocaleDateString([], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  });
+  previewEl.textContent = `B2EMO starts polling from ${timeStr} ${dateStr}`;
 }
 
 function updateSeatOrientationState() {
@@ -231,9 +258,12 @@ function renderHallZoneMap(selectedZone) {
 function populateForm() {
   renderMovieOptions();
   $("minDate").value = config.minDate || "";
+  $("onlyEarliestDate").checked = Boolean(config.onlyEarliestDate);
   $("maxDate").value = config.maxDate || "";
   syncDateConstraints();
   $("scheduledDropIso").value = (config.scheduledDropIso || "").slice(0, 19);
+  $("preDropMinutes").value = String(config.preDropMinutes || 15);
+  updatePollStartPreview();
   $("formatPreference").value = config.formatPreference || "any";
   $("pollIntervalMs").value = config.pollIntervalMs || 300;
   $("strictTimeMatch").checked = Boolean(config.strictTimeMatch);
@@ -276,8 +306,11 @@ function readFormIntoConfig() {
   }
   syncDateConstraints();
   config.minDate = $("minDate").value || "";
-  config.maxDate = $("maxDate").value || "";
+  config.onlyEarliestDate = $("onlyEarliestDate").checked;
+  config.maxDate = config.onlyEarliestDate ? "" : $("maxDate").value || "";
   config.scheduledDropIso = $("scheduledDropIso").value || "";
+  config.preDropMinutes = Math.max(5, Math.min(30, Number($("preDropMinutes").value) || 15));
+  updatePollStartPreview();
   config.formatPreference = $("formatPreference").value || "any";
   config.pollIntervalMs = Math.max(200, Math.min(5000, Number($("pollIntervalMs").value) || 300));
   config.strictTimeMatch = $("strictTimeMatch").checked;
@@ -379,8 +412,10 @@ async function init() {
   // Auto-save form controls
   [
     "minDate",
+    "onlyEarliestDate",
     "maxDate",
     "scheduledDropIso",
+    "preDropMinutes",
     "formatPreference",
     "pollIntervalMs",
     "strictTimeMatch",
@@ -432,7 +467,11 @@ async function init() {
   });
 
   $("minDate").addEventListener("change", syncDateConstraints);
+  $("onlyEarliestDate").addEventListener("change", syncDateConstraints);
   $("maxDate").addEventListener("change", syncDateConstraints);
+  $("scheduledDropIso").addEventListener("change", updatePollStartPreview);
+  $("scheduledDropIso").addEventListener("input", updatePollStartPreview);
+  $("preDropMinutes").addEventListener("change", updatePollStartPreview);
 
   $("btnRefreshMovies").addEventListener("click", async () => {
     const btn = $("btnRefreshMovies");

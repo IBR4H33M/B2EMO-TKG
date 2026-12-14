@@ -39,7 +39,7 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 1. **Target & Drop tab:**
    - Select **Avengers: Doomsday**.
    - Set **Earliest Show Date** to `2026-12-18` (strictly grabs the earliest available date on or after this date).
-   - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` (local time — starts polling **15 minutes early** at `23:45:00` in case tickets go live ahead of midnight).
+   - Set **Scheduled Drop Time** to `2026-12-17 00:00:00` and pick how early to start polling (`5`–`30` minutes before drop; default `15` minutes).
 2. **Venues & Times tab:**
    - Check/uncheck branches and use `▲` / `▼` to set your exact **venue priority**.
    - Enter comma-separated preferred time slots per venue in priority order (e.g. `7:00 PM, 3:45 PM, evening` or `19:00, 15:45`).
