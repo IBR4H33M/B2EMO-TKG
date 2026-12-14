@@ -106,7 +106,7 @@
     </div>
 
     <label class="checkbox-row">
-      <input id="onlyEarliestDate" type="checkbox" />
+      <input id="onlyEarliestDate" type="checkbox" checked />
       <span>Book only for this date</span>
     </label>
 
@@ -265,11 +265,17 @@
       <div class="radio-cards">
         <label class="radio-card">
           <input type="radio" name="paymentMethod" value="banglaqr" checked />
-          <span><strong>Bangla QR</strong><small>Default</small></span>
+          <span>
+            <strong>Bangla QR (Default)</strong>
+            <small>Supports the following MFS apps: bKash, Rocket, EBL Skybanking, IBBL iSmart, BRAC Bank Astha, DBL, Citytouch, CashBaba</small>
+          </span>
         </label>
         <label class="radio-card">
           <input type="radio" name="paymentMethod" value="cards" />
-          <span><strong>Cards &amp; more</strong><small>Visa / MFS</small></span>
+          <span>
+            <strong>Cards</strong>
+            <small>Supports: Visa, Mastercard, Amex, DBBL Nexus and others</small>
+          </span>
         </label>
       </div>
     </div>

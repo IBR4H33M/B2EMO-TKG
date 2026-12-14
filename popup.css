@@ -735,7 +735,7 @@ select:disabled {
 
 .radio-card {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   background: var(--copper-300);
   border-top: 2px solid var(--bevel-hi);
@@ -758,6 +758,8 @@ select:disabled {
 
 .radio-card input {
   accent-color: var(--maroon-600);
+  margin-top: 2px;
+  flex-shrink: 0;
 }
 
 .radio-card span {
@@ -766,8 +768,10 @@ select:disabled {
 }
 
 .radio-card small {
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1.3;
   color: var(--maroon-700);
+  margin-top: 2px;
 }
 
 /* Classic Etched Groupbox for Preview */
