@@ -125,6 +125,106 @@ body {
   border-bottom: 1px solid var(--bevel-hi);
 }
 
+.auth-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 6px;
+  margin-bottom: 5px;
+  background: var(--copper-100);
+  border-top: 1px solid var(--maroon-800);
+  border-left: 1px solid var(--maroon-800);
+  border-right: 1px solid var(--bevel-hi);
+  border-bottom: 1px solid var(--bevel-hi);
+  font-size: 10.5px;
+}
+
+.auth-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.auth-label {
+  font-weight: 700;
+  color: var(--maroon-900);
+  flex-shrink: 0;
+}
+
+.auth-pill {
+  font-family: Tahoma, "Courier New", monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1px 5px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--maroon-900);
+  border-bottom: 1px solid var(--maroon-900);
+}
+
+.auth-checking {
+  background: var(--copper-300);
+  color: var(--maroon-900);
+}
+
+.auth-ok {
+  background: #86efac;
+  color: #064e3b;
+  border-top-color: #dcfce7;
+  border-left-color: #dcfce7;
+  border-right-color: #14532d;
+  border-bottom-color: #14532d;
+}
+
+.auth-out {
+  background: var(--maroon-600);
+  color: #ffffff;
+  border-top-color: var(--maroon-300);
+  border-left-color: var(--maroon-300);
+}
+
+.auth-user {
+  color: var(--maroon-800);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.auth-signin {
+  background: var(--copper-300);
+  color: var(--maroon-900);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-top: 1px solid var(--bevel-hi);
+  border-left: 1px solid var(--bevel-hi);
+  border-right: 1px solid var(--maroon-900);
+  border-bottom: 1px solid var(--maroon-900);
+}
+
+.auth-signin:hover {
+  background: var(--copper-400);
+}
+
+.auth-refresh {
+  width: 18px;
+  height: 17px;
+  font-size: 10px;
+  line-height: 1;
+}
+
 .status-msg {
   font-size: 11px;
   color: var(--maroon-900);

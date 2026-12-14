@@ -3,6 +3,7 @@ import { DEFAULT_CONFIG, DOOMSDAY_MOVIE } from "./lib/constants.js";
 let config = structuredClone(DEFAULT_CONFIG);
 let state = null;
 let loadedMovies = [DOOMSDAY_MOVIE];
+let hasSavedMovies = false;
 let saveTimeout = null;
 const SPINNER_FRAMES = ["/", "—", "\\", "|"];
 let spinnerIdx = 0;
@@ -60,6 +61,22 @@ function renderStatus() {
     }
   }
   cdRow.classList.add("hidden");
+}
+
+function sortMoviesList(movies) {
+  return [...movies].sort((a, b) => {
+    if (a.id === DOOMSDAY_MOVIE.id) return -1;
+    if (b.id === DOOMSDAY_MOVIE.id) return 1;
+    if (a.isNowShowing !== b.isNowShowing) return a.isNowShowing ? -1 : 1;
+    return String(a.title || "").localeCompare(String(b.title || ""));
+  });
+}
+
+function updateLoadMoviesButtonLabel() {
+  const btn = $("btnRefreshMovies");
+  if (btn) {
+    btn.textContent = hasSavedMovies ? "Reload movies" : "Load all movies";
+  }
 }
 
 function renderMovieOptions() {
@@ -235,6 +252,37 @@ function scheduleSave() {
   }, 180);
 }
 
+async function refreshAuthStatus(showChecking = false) {
+  const badge = $("authBadge");
+  const userEl = $("authUser");
+  const signInLink = $("authSignInLink");
+  if (showChecking) {
+    badge.textContent = "CHECKING...";
+    badge.className = "auth-pill auth-checking";
+    userEl.textContent = "";
+  }
+  try {
+    const res = await chrome.runtime.sendMessage({ type: "CHECK_AUTH" });
+    if (res?.ok && res.authenticated) {
+      badge.textContent = "LOGGED IN";
+      badge.className = "auth-pill auth-ok";
+      userEl.textContent = res.label || "";
+      userEl.title = res.label || "";
+      signInLink.classList.add("hidden");
+    } else {
+      badge.textContent = "NOT LOGGED IN";
+      badge.className = "auth-pill auth-out";
+      userEl.textContent = "";
+      userEl.title = "";
+      signInLink.classList.remove("hidden");
+    }
+  } catch {
+    badge.textContent = "UNKNOWN";
+    badge.className = "auth-pill auth-checking";
+    signInLink.classList.remove("hidden");
+  }
+}
+
 async function refreshStatus() {
   const resp = await chrome.runtime.sendMessage({ type: "GET_STATUS" });
   if (resp?.ok) {
@@ -248,9 +296,15 @@ async function init() {
   if (resp?.ok) {
     config = resp.config;
     state = resp.state;
+    if (Array.isArray(resp.savedMovies) && resp.savedMovies.length > 0) {
+      loadedMovies = sortMoviesList(resp.savedMovies);
+      hasSavedMovies = true;
+    }
   }
   populateForm();
+  updateLoadMoviesButtonLabel();
   renderStatus();
+  refreshAuthStatus(true);
 
   // Tabs
   document.querySelectorAll(".tab").forEach((btn) => {
@@ -309,14 +363,10 @@ async function init() {
     btn.textContent = "Loading...";
     const res = await chrome.runtime.sendMessage({ type: "FETCH_MOVIES" });
     if (res?.ok && Array.isArray(res.movies)) {
-      loadedMovies = res.movies.sort((a, b) => {
-        if (a.id === DOOMSDAY_MOVIE.id) return -1;
-        if (b.id === DOOMSDAY_MOVIE.id) return 1;
-        if (a.isNowShowing !== b.isNowShowing) return a.isNowShowing ? -1 : 1;
-        return a.title.localeCompare(b.title);
-      });
+      loadedMovies = sortMoviesList(res.movies);
+      hasSavedMovies = res.movies.length > 0;
       renderMovieOptions();
-      btn.textContent = `Loaded (${res.movies.length})`;
+      updateLoadMoviesButtonLabel();
     } else {
       btn.textContent = "Retry load";
     }
@@ -387,6 +437,7 @@ async function init() {
 
   $("btnHelp").addEventListener("click", () => toggleHelp());
   $("btnCloseHelp").addEventListener("click", () => toggleHelp(false));
+  $("btnRecheckAuth").addEventListener("click", () => refreshAuthStatus(true));
 
   $("btnResetDefaults").addEventListener("click", async () => {
     config = structuredClone(DEFAULT_CONFIG);
@@ -397,6 +448,8 @@ async function init() {
 
   // Live poll status & countdown every second while popup is open
   setInterval(refreshStatus, 1000);
+  // Re-check login status periodically while popup stays open
+  setInterval(() => refreshAuthStatus(false), 12000);
 
   // Smooth terminal ASCII spinner (/ — \ |) at 140ms when active
   setInterval(() => {

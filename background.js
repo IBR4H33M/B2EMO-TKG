@@ -368,12 +368,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     try {
       switch (msg?.type) {
         case "GET_STATUS": {
-          const [config, state, activeJob] = await Promise.all([
+          const [config, state, activeJob, moviesWrap] = await Promise.all([
             getConfig(),
             getState(),
-            getActiveJob()
+            getActiveJob(),
+            chrome.storage.local.get(STORAGE_KEYS.MOVIES)
           ]);
-          sendResponse({ ok: true, config, state, activeJob });
+          const savedMovies = Array.isArray(moviesWrap[STORAGE_KEYS.MOVIES])
+            ? moviesWrap[STORAGE_KEYS.MOVIES]
+            : [];
+          sendResponse({ ok: true, config, state, activeJob, savedMovies });
           break;
         }
 
@@ -410,8 +414,56 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
         }
 
+        case "CHECK_AUTH": {
+          let user = null;
+          try {
+            const resp = await fetch(`${SITE_ORIGIN}/api/auth/me?_t=${Date.now()}`, {
+              credentials: "include",
+              cache: "no-store"
+            });
+            if (resp.ok) {
+              const data = await resp.json();
+              user = data?.user || null;
+            }
+          } catch {
+            // Fallback below if open tab exists
+          }
+
+          // Fallback: ask an open starcineplex.com content script (same-origin) if direct fetch returned null
+          if (!user?.id) {
+            try {
+              const tabs = await chrome.tabs.query({ url: `${SITE_ORIGIN}/*` });
+              if (tabs.length > 0 && tabs[0].id) {
+                const pageAuth = await chrome.tabs.sendMessage(tabs[0].id, {
+                  type: "CHECK_PAGE_AUTH"
+                });
+                if (pageAuth?.user?.id) {
+                  user = pageAuth.user;
+                }
+              }
+            } catch {
+              // No active content script or tab closed
+            }
+          }
+
+          if (user && (user.id || user.email || user.phone)) {
+            const label =
+              user.email ||
+              user.name ||
+              user.fullName ||
+              user.displayName ||
+              user.phone ||
+              user.mobile ||
+              "Active session";
+            sendResponse({ ok: true, authenticated: true, label });
+          } else {
+            sendResponse({ ok: true, authenticated: false, label: null });
+          }
+          break;
+        }
+
         case "FETCH_MOVIES": {
-          const url = `${API_BASE}/catalog/api/movies?orgId=${encodeURIComponent(ORG_ID)}&pageSize=60`;
+          const url = `${API_BASE}/catalog/api/movies?orgId=${encodeURIComponent(ORG_ID)}&pageSize=100`;
           const resp = await fetch(url, { cache: "no-store" });
           if (!resp.ok) throw new Error(`Movies API HTTP ${resp.status}`);
           const data = await resp.json();
@@ -424,6 +476,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             isUpcoming: Boolean(m.isUpcoming),
             releaseDate: m.releaseDate || m.localReleaseDate || ""
           }));
+          await chrome.storage.local.set({ [STORAGE_KEYS.MOVIES]: movies });
           sendResponse({ ok: true, movies });
           break;
         }

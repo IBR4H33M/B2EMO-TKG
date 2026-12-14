@@ -19,6 +19,17 @@
   </header>
 
   <section class="status-panel">
+    <div id="authRow" class="auth-row">
+      <div class="auth-left">
+        <span class="auth-label">Login:</span>
+        <span id="authBadge" class="auth-pill auth-checking">CHECKING...</span>
+        <span id="authUser" class="auth-user"></span>
+      </div>
+      <div class="auth-actions">
+        <a id="authSignInLink" href="https://starcineplex.com/login" target="_blank" class="auth-signin hidden">Sign In</a>
+        <button id="btnRecheckAuth" class="arrow-btn auth-refresh" type="button" title="Re-check login status">&#8635;</button>
+      </div>
+    </div>
     <div id="statusBox" class="status-msg">
       <span id="termSpinner" class="term-spinner hidden">/</span>
       <span id="statusMessage">Ready</span>
@@ -74,12 +85,12 @@
     <div class="field">
       <div class="field-head">
         <label for="movieSelect">Target Movie</label>
-        <button id="btnRefreshMovies" class="link-btn" type="button">Load live movies</button>
+        <button id="btnRefreshMovies" class="link-btn" type="button">Load all movies</button>
       </div>
       <select id="movieSelect">
         <option value="644a3bb9-0dca-4b45-87b4-f86c90936dc5">Avengers: Doomsday (Coming Soon · 2026-12-18)</option>
       </select>
-      <div class="hint">Pre-loaded with <strong>Avengers: Doomsday</strong>. Click "Load live movies" to test on a currently showing movie.</div>
+      <div class="hint">Pre-loaded with <strong>Avengers: Doomsday</strong>. Click "Load all movies" to pick any Now Showing or Coming Soon movie.</div>
     </div>
 
     <div class="grid-2">

@@ -26,7 +26,7 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 1. **Log in to Star Cineplex first:** Visit [starcineplex.com](https://starcineplex.com) and sign in to your account so checkout never pauses for login.
 2. **Test safely today using Dry-Run Mode:**
    - Open the extension popup.
-   - In **Target & Drop**, click **Load live movies** and pick a currently showing movie (e.g., *The Hunger Games*).
+   - In **Target & Drop**, click **Load all movies** and pick a currently showing movie (e.g., *The Hunger Games*).
    - Set **Earliest Show Date** to tomorrow and click **Check Matching Shows** to verify your venue/timeslot ranking.
    - In **Seats & Pay**, enable **Dry-Run Test Mode** (stops right *before* clicking `Pay ৳...`).
    - Click **Grab Now**. Watch it jump straight to the seat map, pick the middlest seat(s), click **Continue**, select **Bangla QR**, tick Terms & Conditions, and highlight the `Pay ৳...` button without initiating payment.

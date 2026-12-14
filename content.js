@@ -829,6 +829,29 @@
     }
   });
 
+  // Respond to same-origin auth check fallback from popup/background
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === "CHECK_PAGE_AUTH") {
+      (async () => {
+        try {
+          const resp = await fetch("/api/auth/me", {
+            credentials: "same-origin",
+            cache: "no-store"
+          });
+          if (!resp.ok) {
+            sendResponse({ ok: true, user: null });
+            return;
+          }
+          const data = await resp.json();
+          sendResponse({ ok: true, user: data?.user || null });
+        } catch {
+          sendResponse({ ok: false, user: null });
+        }
+      })();
+      return true;
+    }
+  });
+
   // Initial check
   checkCurrentRoute();
 })();
