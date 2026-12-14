@@ -16,6 +16,10 @@
   let waitingRoomNotified = false;
   let loginNotified = false;
   let hudEl = null;
+  let hudSpinnerTimer = null;
+  let hudSpinnerIdx = 0;
+  let hudSpinning = true;
+  const HUD_FRAMES = ["/", "—", "\\", "|"];
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,45 +69,105 @@
     hudEl.id = "sc-ticket-grabber-hud";
     Object.assign(hudEl.style, {
       position: "fixed",
-      top: "14px",
-      right: "14px",
+      top: "12px",
+      right: "12px",
       zIndex: "2147483647",
-      background: "#181024",
-      color: "#f8f5fc",
-      border: "1px solid #9333ea",
-      borderRadius: "10px",
-      padding: "10px 14px",
-      fontFamily: "system-ui, -apple-system, Segoe UI, Roboto, sans-serif",
-      fontSize: "12px",
-      lineHeight: "1.4",
-      boxShadow: "0 10px 30px rgba(0,0,0,0.35)",
-      maxWidth: "320px",
+      background: "#EFE0D0",
+      color: "#38120E",
+      borderTop: "2px solid #FBF7F3",
+      borderLeft: "2px solid #FBF7F3",
+      borderRight: "2px solid #38120E",
+      borderBottom: "2px solid #38120E",
+      borderRadius: "0",
+      padding: "2px",
+      fontFamily: 'Tahoma, "MS Sans Serif", Verdana, sans-serif',
+      fontSize: "11px",
+      lineHeight: "1.35",
+      boxShadow: "2px 2px 0 rgba(56,18,14,0.45)",
+      width: "300px",
       pointerEvents: "auto"
     });
     hudEl.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
-        <strong style="color:#d8b4fe;font-size:12px;">B2EMO-TKG</strong>
-        <button id="sc-hud-stop" style="background:#dc2626;color:#fff;border:none;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;">STOP</button>
+      <style>
+        #sc-ticket-grabber-hud #sc-hud-stop {
+          background: #591D17;
+          color: #FFFFFF;
+          border-top: 1px solid #CFA59F;
+          border-left: 1px solid #CFA59F;
+          border-right: 1px solid #38120E;
+          border-bottom: 1px solid #38120E;
+          border-radius: 0;
+          padding: 1px 7px;
+          font-family: Tahoma, sans-serif;
+          font-size: 10px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        #sc-ticket-grabber-hud #sc-hud-stop:hover {
+          background: #B83B2E;
+        }
+        #sc-ticket-grabber-hud #sc-hud-stop:active {
+          border-top: 1px solid #38120E;
+          border-left: 1px solid #38120E;
+          border-right: 1px solid #CFA59F;
+          border-bottom: 1px solid #CFA59F;
+        }
+      </style>
+      <div id="sc-hud-titlebar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 5px;background:linear-gradient(90deg,#8A332A 0%,#BD7338 100%);color:#FFFFFF;">
+        <strong style="color:#FFFFFF;font-size:11px;letter-spacing:0.02em;text-shadow:1px 1px 0 #38120E;">B2EMO-TKG</strong>
+        <button id="sc-hud-stop">STOP</button>
       </div>
-      <div id="sc-hud-msg" style="color:#e9d5ff;">Active...</div>
+      <div id="sc-hud-term" style="margin:4px 2px 2px 2px;padding:5px 6px;background:#0B1A0E;color:#4ADE80;font-family:'Courier New',Consolas,monospace;font-weight:700;font-size:11px;border-top:1px solid #050D07;border-left:1px solid #050D07;border-right:1px solid #FBF7F3;border-bottom:1px solid #FBF7F3;display:flex;align-items:flex-start;gap:6px;">
+        <span id="sc-hud-spin" style="color:#22C55E;flex-shrink:0;">[/]</span>
+        <div style="min-width:0;word-break:break-word;">
+          <div id="sc-hud-url" style="color:#86EFAC;font-size:10px;margin-bottom:2px;"></div>
+          <div id="sc-hud-msg">Active...</div>
+        </div>
+      </div>
     `;
     document.body.appendChild(hudEl);
     hudEl.querySelector("#sc-hud-stop").addEventListener("click", async () => {
       await chrome.runtime.sendMessage({ type: "STOP", reason: "Stopped from page HUD" });
       removeHud();
     });
+    if (!hudSpinnerTimer) {
+      hudSpinnerTimer = setInterval(() => {
+        if (!hudEl || !hudSpinning) return;
+        hudSpinnerIdx = (hudSpinnerIdx + 1) % HUD_FRAMES.length;
+        const spinEl = hudEl.querySelector("#sc-hud-spin");
+        if (spinEl) spinEl.textContent = `[${HUD_FRAMES[hudSpinnerIdx]}]`;
+        const urlEl = hudEl.querySelector("#sc-hud-url");
+        if (urlEl) urlEl.textContent = location.origin + location.pathname;
+      }, 140);
+    }
     return hudEl;
   }
 
-  function updateHud(message, accentColor = "#9333ea") {
+  function updateHud(message, accentColor = "#8A332A", spinning = true) {
     if (!document.body) return;
     const el = ensureHud();
-    el.style.borderColor = accentColor;
+    hudSpinning = spinning;
+    const titleBar = el.querySelector("#sc-hud-titlebar");
+    if (titleBar) {
+      titleBar.style.background = `linear-gradient(90deg, ${accentColor} 0%, #BD7338 100%)`;
+    }
+    const spinEl = el.querySelector("#sc-hud-spin");
+    if (spinEl) {
+      spinEl.textContent = spinning ? `[${HUD_FRAMES[hudSpinnerIdx]}]` : "[OK]";
+    }
+    const urlEl = el.querySelector("#sc-hud-url");
+    if (urlEl) {
+      urlEl.textContent = location.origin + location.pathname;
+    }
     const msgEl = el.querySelector("#sc-hud-msg");
     if (msgEl) msgEl.textContent = message;
   }
 
   function removeHud() {
+    if (hudSpinnerTimer) {
+      clearInterval(hudSpinnerTimer);
+      hudSpinnerTimer = null;
+    }
     if (hudEl) {
       hudEl.remove();
       hudEl = null;
@@ -273,7 +337,7 @@
           if (!loginNotified) {
             loginNotified = true;
             playBeep("attention");
-            updateHud("Sign in required! Log in now — automation will resume.", "#dc2626");
+            updateHud("Sign in required! Log in now — automation will resume.", "#8A332A");
             await reportUpdate({
               status: "waiting_room",
               message: "Sign in required on starcineplex.com!",
@@ -293,7 +357,7 @@
             playBeep("attention");
             updateHud(
               "Waiting room / verification detected! Complete it here — seat grab resumes automatically.",
-              "#ea580c"
+              "#BD7338"
             );
             await reportUpdate({
               status: "waiting_room",
@@ -310,7 +374,7 @@
 
       const seatGrid = document.querySelector('[data-testid="seat-grid"]');
       if (!seatGrid) {
-        updateHud("Seat map timed out.", "#dc2626");
+        updateHud("Seat map timed out.", "#8A332A");
         return;
       }
 
@@ -323,7 +387,7 @@
         }
         if (location.pathname.startsWith("/checkout")) return;
 
-        updateHud(`Computing middlest seat(s) (attempt ${round})...`, "#2563eb");
+        updateHud(`Computing middlest seat(s) (attempt ${round})...`, "#9C5C29");
         const availability = await fetchLiveAvailability(showId);
 
         if (availability?.onlineSalesOpen === false) {
@@ -336,7 +400,7 @@
 
         const groups = window.SCMatcher.rankSeatGroups(availability, config);
         if (groups.length === 0) {
-          updateHud("No matching available seats in this show — falling back...", "#ea580c");
+          updateHud("No matching available seats in this show — falling back...", "#BD7338");
           await chrome.runtime.sendMessage({
             type: "CONTENT_SHOW_FAILED",
             reason: "No matching available seats"
@@ -362,7 +426,7 @@
 
           await deselectAllSelectedSeats();
 
-          updateHud(`Selecting ${group.labels.join(", ")} (${group.category})...`, "#2563eb");
+          updateHud(`Selecting ${group.labels.join(", ")} (${group.category})...`, "#9C5C29");
 
           let selectionOk = true;
           for (let i = 0; i < seatEls.length; i++) {
@@ -403,7 +467,7 @@
           selectedSeats: lockedGroup.labels,
           message: `Selected ${lockedGroup.labels.join(", ")} — clicking Continue...`
         });
-        updateHud(`Selected ${lockedGroup.labels.join(", ")} — clicking Continue!`, "#059669");
+        updateHud(`Selected ${lockedGroup.labels.join(", ")} — clicking Continue!`, "#8A332A");
 
         // Wait for Continue button to become enabled and click it
         const cStart = Date.now();
@@ -436,7 +500,7 @@
           }
           if (isSignInScreen()) {
             playBeep("attention");
-            updateHud("Sign in required to lock seats! Sign in now.", "#dc2626");
+            updateHud("Sign in required to lock seats! Sign in now.", "#8A332A");
             await reportUpdate({
               status: "waiting_room",
               message: "Sign in required to proceed to checkout!",
@@ -449,14 +513,14 @@
             .map((a) => a.textContent || "")
             .join(" ");
           if (/taken|already|unavailable|no longer/i.test(alertText)) {
-            updateHud("Seat taken just now — trying next middlest seat...", "#ea580c");
+            updateHud("Seat taken just now — trying next middlest seat...", "#BD7338");
             break;
           }
           await sleep(100);
         }
       }
 
-      updateHud("Could not lock seats on this show — switching show...", "#ea580c");
+      updateHud("Could not lock seats on this show — switching show...", "#BD7338");
       await chrome.runtime.sendMessage({
         type: "CONTENT_SHOW_FAILED",
         reason: "Seat lock rejected after retries"
@@ -539,7 +603,7 @@
       if (!job || !config) return;
       if (job.stage === "done") return;
 
-      updateHud("On checkout — configuring payment method & terms...", "#059669");
+      updateHud("On checkout — configuring payment method & terms...", "#9C5C29");
 
       // Wait up to 15s for checkout UI (Pay button + payment methods) to finish hydrating
       let payBtn = null;
@@ -552,7 +616,7 @@
         }
         if (isSignInScreen()) {
           playBeep("attention");
-          updateHud("Sign in required at checkout! Please sign in now.", "#dc2626");
+          updateHud("Sign in required at checkout! Please sign in now.", "#8A332A");
           await reportUpdate({
             status: "waiting_room",
             message: "Sign in required at checkout!",
@@ -568,7 +632,7 @@
       }
 
       if (!payBtn) {
-        updateHud("Checkout form did not load in time — please complete manually!", "#ea580c");
+        updateHud("Checkout form did not load in time — please complete manually!", "#BD7338");
         playBeep("attention");
         return;
       }
@@ -580,7 +644,7 @@
         pmBtn.click();
         updateHud(
           `Selected ${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"}...`,
-          "#059669"
+          "#9C5C29"
         );
         await sleep(150);
       }
@@ -609,7 +673,7 @@
           playBeep("attention");
           updateHud(
             "Mobile number is empty! Enter your phone number & click Pay.",
-            "#ea580c"
+            "#BD7338"
           );
           await reportUpdate({
             status: "checkout",
@@ -623,11 +687,11 @@
 
       // 4. Dry-Run check vs Click Pay and STOP
       if (config.dryRun) {
-        payBtn.style.outline = "4px solid #22c55e";
+        payBtn.style.outline = "4px solid #BD7338";
         payBtn.style.outlineOffset = "3px";
         playBeep("success");
         const msg = `DRY-RUN COMPLETE (${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"} ready). Stopped before clicking Pay!`;
-        updateHud(msg, "#16a34a");
+        updateHud(msg, "#8A332A", false);
         await chrome.runtime.sendMessage({
           type: "CONTENT_DONE",
           message: msg
@@ -645,17 +709,17 @@
 
       if (!payBtn || payBtn.disabled) {
         playBeep("attention");
-        updateHud("Pay button is still disabled — check form fields & click Pay!", "#ea580c");
+        updateHud("Pay button is still disabled — check form fields & click Pay!", "#BD7338");
         return;
       }
 
       const payText = (payBtn.textContent || "Pay").trim();
-      updateHud(`Clicking "${payText}" (${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"})...`, "#16a34a");
+      updateHud(`Clicking "${payText}" (${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"})...`, "#8A332A");
       payBtn.click();
 
       playBeep("success");
       const doneMsg = `Clicked "${payText}" via ${desiredMethod === "cards" ? "Cards & more" : "Bangla QR"}! Complete payment now.`;
-      updateHud(doneMsg, "#16a34a");
+      updateHud(doneMsg, "#591D17", false);
       await chrome.runtime.sendMessage({
         type: "CONTENT_DONE",
         message: doneMsg
@@ -698,7 +762,7 @@
     if (isSignInScreen() && !loginNotified) {
       loginNotified = true;
       playBeep("attention");
-      updateHud("Sign in required! Please log in to starcineplex.com.", "#dc2626");
+      updateHud("Sign in required! Please log in to starcineplex.com.", "#8A332A");
       await reportUpdate({
         status: "waiting_room",
         message: "Sign in required on starcineplex.com!",

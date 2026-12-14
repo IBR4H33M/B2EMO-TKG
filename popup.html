@@ -19,7 +19,10 @@
   </header>
 
   <section class="status-panel">
-    <div id="statusMessage" class="status-msg">Ready</div>
+    <div id="statusBox" class="status-msg">
+      <span id="termSpinner" class="term-spinner hidden">/</span>
+      <span id="statusMessage">Ready</span>
+    </div>
     <div id="countdownRow" class="countdown-row hidden">
       <span>Countdown:</span>
       <strong id="countdownVal">--:--:--</strong>
@@ -27,7 +30,36 @@
     <div class="action-row">
       <button id="btnArm" class="btn btn-amber" title="Wait until 6 seconds before scheduled release time, then start fast polling">Arm Drop</button>
       <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
+      <button id="btnHelp" class="btn btn-help" type="button" title="Quick Help &amp; Setup Guide">?</button>
       <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
+    </div>
+
+    <div id="helpBox" class="help-box hidden" role="region" aria-label="Quick Guide">
+      <div class="help-titlebar">
+        <strong>B2EMO-TKG Quick Guide</strong>
+        <button id="btnCloseHelp" class="help-close" type="button" title="Close">X</button>
+      </div>
+      <div class="help-body">
+        <div class="help-section">
+          <strong>Buttons:</strong>
+          <ul>
+            <li><strong>Arm Drop:</strong> Waits quietly until 6s before your <em>Scheduled Drop Time</em>, then starts fast polling automatically.</li>
+            <li><strong>Grab Now:</strong> Starts polling immediately right now (great when tickets could drop any second or for live testing).</li>
+            <li><strong>Stop:</strong> Immediately halts polling and cancels active page automation.</li>
+          </ul>
+        </div>
+        <div class="help-section">
+          <strong>6-Step Setup Guide:</strong>
+          <ol>
+            <li><strong>Sign in first:</strong> Log in to <code>starcineplex.com</code> in Chrome beforehand so seat lock &amp; checkout don't pause on login.</li>
+            <li><strong>Target &amp; Date:</strong> Pick your movie, set <em>Earliest Show Date</em>, and set <em>Scheduled Drop Time</em> (e.g. 12:00 AM).</li>
+            <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>) and list preferred times (e.g. <code>7:00 PM, 3:45 PM</code>).</li>
+            <li><strong>Max Ticket Price (৳):</strong> Set <em>Max ৳</em> per venue or <em>Global Max Ticket Price ৳</em> (e.g. <code>900</code>) to skip expensive Royal/VIP halls.</li>
+            <li><strong>Phone &amp; Payment:</strong> In <em>Seats &amp; Pay</em>, set seat count, enter your <em>Mobile Number</em> for e-ticket, and pick <em>Bangla QR</em> or <em>Cards &amp; more</em>.</li>
+            <li><strong>Practice &amp; Go:</strong> Test safely on a live movie with <em>Dry-Run</em> ON, then uncheck <em>Dry-Run</em> and click <strong>Arm Drop</strong> or <strong>Grab Now</strong>!</li>
+          </ol>
+        </div>
+      </div>
     </div>
   </section>
 

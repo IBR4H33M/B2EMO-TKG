@@ -4,6 +4,8 @@ let config = structuredClone(DEFAULT_CONFIG);
 let state = null;
 let loadedMovies = [DOOMSDAY_MOVIE];
 let saveTimeout = null;
+const SPINNER_FRAMES = ["/", "—", "\\", "|"];
+let spinnerIdx = 0;
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,6 +27,17 @@ function renderStatus() {
   $("statusMessage").textContent = state?.message || "Ready";
 
   const isRunning = ["scheduled", "polling", "selecting", "waiting_room", "checkout"].includes(st);
+  const statusBox = $("statusBox");
+  const termSpinner = $("termSpinner");
+  if (isRunning) {
+    statusBox.classList.add("terminal-active");
+    termSpinner.classList.remove("hidden");
+    termSpinner.textContent = `[${SPINNER_FRAMES[spinnerIdx % SPINNER_FRAMES.length]}]`;
+  } else {
+    statusBox.classList.remove("terminal-active");
+    termSpinner.classList.add("hidden");
+  }
+
   $("btnStop").disabled = !isRunning;
   $("btnStartNow").disabled = st === "polling" || st === "selecting" || st === "checkout";
   $("btnArm").disabled = st === "polling" || st === "selecting" || st === "checkout";
@@ -309,7 +322,7 @@ async function init() {
     list.innerHTML = `<span class="muted">Checking live shows...</span>`;
     const res = await chrome.runtime.sendMessage({ type: "PREVIEW_SHOWS", config });
     if (!res?.ok) {
-      list.innerHTML = `<span style="color:#fca5a5;">Error: ${res?.error || "Failed"}</span>`;
+      list.innerHTML = `<span style="color:#8A332A;font-weight:700;">Error: ${res?.error || "Failed"}</span>`;
       return;
     }
     if (res.matchedCount === 0) {
@@ -358,6 +371,17 @@ async function init() {
     }
   });
 
+  const toggleHelp = (forceOpen) => {
+    const box = $("helpBox");
+    const btn = $("btnHelp");
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : box.classList.contains("hidden");
+    box.classList.toggle("hidden", !willOpen);
+    btn.classList.toggle("active", willOpen);
+  };
+
+  $("btnHelp").addEventListener("click", () => toggleHelp());
+  $("btnCloseHelp").addEventListener("click", () => toggleHelp(false));
+
   $("btnResetDefaults").addEventListener("click", async () => {
     config = structuredClone(DEFAULT_CONFIG);
     await chrome.runtime.sendMessage({ type: "SAVE_CONFIG", config });
@@ -367,6 +391,18 @@ async function init() {
 
   // Live poll status & countdown every second while popup is open
   setInterval(refreshStatus, 1000);
+
+  // Smooth terminal ASCII spinner (/ — \ |) at 140ms when active
+  setInterval(() => {
+    const st = state?.status || "idle";
+    if (["scheduled", "polling", "selecting", "waiting_room", "checkout"].includes(st)) {
+      spinnerIdx = (spinnerIdx + 1) % SPINNER_FRAMES.length;
+      const termSpinner = $("termSpinner");
+      if (termSpinner) {
+        termSpinner.textContent = `[${SPINNER_FRAMES[spinnerIdx]}]`;
+      }
+    }
+  }, 140);
 }
 
 init();

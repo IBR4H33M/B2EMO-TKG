@@ -57,18 +57,21 @@ async function setState(patch) {
 
 function updateBadge(status) {
   const badgeMap = {
-    idle: { text: "", color: "#6b7280" },
-    scheduled: { text: "ARM", color: "#d97706" },
-    polling: { text: "RUN", color: "#7f3e98" },
-    selecting: { text: "SEAT", color: "#2563eb" },
-    waiting_room: { text: "WAIT", color: "#ea580c" },
-    checkout: { text: "PAY", color: "#059669" },
-    done: { text: "DONE", color: "#16a34a" },
-    error: { text: "ERR", color: "#dc2626" }
+    idle: { text: "", bg: "#7D481E", fg: "#FFFFFF" },
+    scheduled: { text: "ARM", bg: "#BD7338", fg: "#FFFFFF" },
+    polling: { text: "PLL", bg: "#86EFAC", fg: "#064E3B" },
+    selecting: { text: "SEAT", bg: "#9C5C29", fg: "#FFFFFF" },
+    waiting_room: { text: "WAIT", bg: "#A44339", fg: "#FFFFFF" },
+    checkout: { text: "PAY", bg: "#6E261F", fg: "#FFFFFF" },
+    done: { text: "DONE", bg: "#86EFAC", fg: "#064E3B" },
+    error: { text: "ERR", bg: "#38120E", fg: "#FFFFFF" }
   };
   const b = badgeMap[status] || badgeMap.idle;
   chrome.action.setBadgeText({ text: b.text });
-  chrome.action.setBadgeBackgroundColor({ color: b.color });
+  chrome.action.setBadgeBackgroundColor({ color: b.bg });
+  if (typeof chrome.action.setBadgeTextColor === "function") {
+    chrome.action.setBadgeTextColor({ color: b.fg }).catch(() => {});
+  }
 }
 
 async function getActiveJob() {
