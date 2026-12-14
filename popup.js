@@ -27,7 +27,7 @@ function formatCountdown(ms) {
 function renderStatus() {
   const st = state?.status || "idle";
   const badge = $("statusBadge");
-  badge.textContent = st.replace("_", " ").toUpperCase();
+  badge.textContent = st === "done" ? "PMT" : st.replace("_", " ").toUpperCase();
   badge.className = `badge badge-${st}`;
 
   $("statusMessage").textContent = state?.message || "Ready";
