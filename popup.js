@@ -180,6 +180,42 @@ function renderVenues() {
   });
 }
 
+function formatLocalDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getTomorrowDateStr() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return formatLocalDate(d);
+}
+
+function addDaysToDateStr(dateStr, days) {
+  const parts = String(dateStr || "").split("-").map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
+    return getTomorrowDateStr();
+  }
+  const d = new Date(parts[0], parts[1] - 1, parts[2] + days);
+  return formatLocalDate(d);
+}
+
+function syncDateConstraints() {
+  const minEl = $("minDate");
+  const maxEl = $("maxDate");
+  const tomorrowStr = getTomorrowDateStr();
+
+  minEl.min = tomorrowStr;
+  if (!minEl.value || minEl.value < tomorrowStr) {
+    minEl.value = tomorrowStr;
+  }
+
+  const minLatestStr = addDaysToDateStr(minEl.value, 1);
+  maxEl.min = minLatestStr;
+  if (maxEl.value && maxEl.value < minLatestStr) {
+    maxEl.value = "";
+  }
+}
+
 function updateSeatOrientationState() {
   const count = Math.max(1, Number($("seatCount").value) || 1);
   $("seatOrientation").disabled = count <= 1;
@@ -196,6 +232,7 @@ function populateForm() {
   renderMovieOptions();
   $("minDate").value = config.minDate || "";
   $("maxDate").value = config.maxDate || "";
+  syncDateConstraints();
   $("scheduledDropIso").value = (config.scheduledDropIso || "").slice(0, 19);
   $("formatPreference").value = config.formatPreference || "any";
   $("pollIntervalMs").value = config.pollIntervalMs || 300;
@@ -237,6 +274,7 @@ function readFormIntoConfig() {
     config.movieSlug = opt.dataset.slug || config.movieSlug;
     config.movieTitle = opt.dataset.title || opt.textContent;
   }
+  syncDateConstraints();
   config.minDate = $("minDate").value || "";
   config.maxDate = $("maxDate").value || "";
   config.scheduledDropIso = $("scheduledDropIso").value || "";
@@ -382,16 +420,19 @@ async function init() {
   $("movieSelect").addEventListener("change", () => {
     const sel = $("movieSelect");
     const opt = sel.options[sel.selectedIndex];
+    const tomorrowStr = getTomorrowDateStr();
     if (opt?.dataset.releaseDate) {
-      // If user switches to Avengers: Doomsday, default minDate to its releaseDate;
-      // if switching to a Now Showing movie, set minDate to today
-      const today = new Date();
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       $("minDate").value =
-        opt.dataset.releaseDate > todayStr ? opt.dataset.releaseDate : todayStr;
+        opt.dataset.releaseDate >= tomorrowStr ? opt.dataset.releaseDate : tomorrowStr;
+    } else {
+      $("minDate").value = tomorrowStr;
     }
+    syncDateConstraints();
     scheduleSave();
   });
+
+  $("minDate").addEventListener("change", syncDateConstraints);
+  $("maxDate").addEventListener("change", syncDateConstraints);
 
   $("btnRefreshMovies").addEventListener("click", async () => {
     const btn = $("btnRefreshMovies");
