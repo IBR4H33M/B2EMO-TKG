@@ -13,11 +13,11 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 
 ## Install in Chrome (1 minute)
 
-1. Open Google Chrome and navigate to `chrome://extensions/`.
-2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select this folder:
-   `c:\projects\web projects\ticket grabber`
-4. Pin **B2EMO-TKG** to your Chrome toolbar for quick access.
+1. Clone or download this repository (`git clone https://github.com/IBR4H33M/B2EMO-TKG.git` or **Code → Download ZIP** and extract it).
+2. Open Google Chrome and navigate to `chrome://extensions/`.
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select the cloned/extracted `B2EMO-TKG` project folder (the directory containing `manifest.json`).
+5. Pin **B2EMO-TKG** to your Chrome toolbar for quick access.
 
 ---
 
