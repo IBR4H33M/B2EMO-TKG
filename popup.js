@@ -91,7 +91,7 @@ function renderMovieOptions() {
   const seen = new Set();
 
   const baseList = [];
-  baseList.push(DOOMSDAY_MOVIE, ...loadedMovies);
+  baseList.push(...loadedMovies, DOOMSDAY_MOVIE);
   if (config.movieId) {
     baseList.push({
       id: config.movieId,
@@ -118,6 +118,10 @@ function renderMovieOptions() {
     opt.dataset.slug = m.slug || "";
     opt.dataset.title = m.title || "";
     opt.dataset.releaseDate = m.releaseDate ? String(m.releaseDate).slice(0, 10) : "";
+    if (m.id === DOOMSDAY_MOVIE.id) {
+      opt.style.color = "#15803d";
+      opt.style.fontWeight = "700";
+    }
     return opt;
   };
 
@@ -142,6 +146,14 @@ function renderMovieOptions() {
   }
 
   sel.value = config.movieId;
+  updateMovieSelectColor();
+}
+
+function updateMovieSelectColor() {
+  const sel = $("movieSelect");
+  const isDoomsday = sel.value === DOOMSDAY_MOVIE.id;
+  sel.style.color = isDoomsday ? "#15803d" : "";
+  sel.style.fontWeight = isDoomsday ? "700" : "";
 }
 
 function formatClockLabelFallback(rawSpec) {
@@ -642,6 +654,7 @@ async function init() {
   });
 
   $("movieSelect").addEventListener("change", () => {
+    updateMovieSelectColor();
     const sel = $("movieSelect");
     const opt = sel.options[sel.selectedIndex];
     const tomorrowStr = getTomorrowDateStr();
