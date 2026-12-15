@@ -549,11 +549,13 @@ function scheduleSave() {
 
 async function refreshAuthStatus(showChecking = false) {
   const badge = $("authBadge");
+  const label = document.querySelector(".auth-label");
   const userEl = $("authUser");
   const signInLink = $("authSignInLink");
   if (showChecking) {
     badge.textContent = "CHECKING...";
     badge.className = "auth-pill auth-checking";
+    label.classList.remove("hidden");
     userEl.textContent = "";
   }
   try {
@@ -561,12 +563,14 @@ async function refreshAuthStatus(showChecking = false) {
     if (res?.ok && res.authenticated) {
       badge.textContent = "LOGGED IN";
       badge.className = "auth-pill auth-ok";
+      label.classList.add("hidden");
       userEl.textContent = res.label || "";
       userEl.title = res.label || "";
       signInLink.classList.add("hidden");
     } else {
       badge.textContent = "NOT LOGGED IN";
       badge.className = "auth-pill auth-out";
+      label.classList.remove("hidden");
       userEl.textContent = "";
       userEl.title = "";
       signInLink.classList.remove("hidden");
@@ -574,6 +578,7 @@ async function refreshAuthStatus(showChecking = false) {
   } catch {
     badge.textContent = "UNKNOWN";
     badge.className = "auth-pill auth-checking";
+    label.classList.remove("hidden");
     signInLink.classList.remove("hidden");
   }
 }
