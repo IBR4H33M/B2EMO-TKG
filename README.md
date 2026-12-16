@@ -7,7 +7,7 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 - **Sub-second API polling** (`api.kichole.com/inventory/api/shows`) instead of reloading full web pages.
 - **Direct jump** to `https://starcineplex.com/shows/{showId}/seats` the moment a matching show goes live.
 - **Valid device-bound seat locks** inside your logged-in browser session.
-- **Instant audio & notification alerts** if a Waiting Room, Turnstile check, or Sign-In screen appears (it waits safely while you complete verification, then resumes automatically).
+- **Instant audio, desktop & phone alerts (`ntfy.sh`):** Triggers browser chimes, desktop notifications, and urgent push alarms to your phone if a Waiting Room, Turnstile check, or Sign-In screen appears (waiting safely while you complete verification, then resuming automatically), as well as the moment seats are locked and payment is ready.
 - **Live login status** (`LOGGED IN` / `NOT LOGGED IN`) at the top of the popup, with a one-click **Sign In** link.
 
 ---
@@ -22,6 +22,19 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 
 ---
 
+## Phone Alarm Setup (`ntfy.sh` — Optional)
+
+B2EMO-TKG can send urgent push alerts directly to your phone when payment is ready (`B2EMO-TKG: PAY NOW!`) or when a Waiting Room / Turnstile / Sign-In check pauses the grabber:
+
+1. **Install the `ntfy` app:** Download **ntfy** on Android (Google Play Store) or iOS (App Store).
+2. **Subscribe to a secret topic:** Open the app, tap **+**, enter a random, hard-to-guess topic name (e.g., `b2emo-tkg-8492x`), and tap **Subscribe**.
+3. **Configure loud alarm & Do Not Disturb bypass:**
+   - **Android:** Open **Settings → Apps → ntfy → Notifications → Notification categories (or Channels) → Max priority**, set **Sound** to a loud alarm ringtone, and enable **Override Do Not Disturb**. Also set **App info → Battery** to **Unrestricted** so background alerts arrive immediately. (Make sure the phone's physical ringer mode is set to **Ring**, not **Vibrate**.)
+   - **iOS:** Open **Settings → Notifications → ntfy**, enable **Sounds** and **Time Sensitive Notifications**, add **ntfy** to your Focus/Sleep allowed apps, and keep the side Silent switch off.
+4. **Link & verify:** In the extension popup under **Seats & Pay**, enter your topic in **Phone Alarm (ntfy.sh Topic)** (or leave blank to disable) and click **Test Alarm** while your phone is locked. You can also click the **?** button beside **Test Alarm** for an in-popup setup guide.
+
+---
+
 ## Setup Before Release Night (Recommended Dry-Run)
 
 1. **Log in to Star Cineplex first:** Visit [starcineplex.com](https://starcineplex.com) and sign in so checkout never pauses for login.
@@ -29,8 +42,8 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
    - Open the extension popup.
    - In **Target & Drop**, click **Load all movies** (it becomes **Reload movies**, and the list is saved between popup sessions) and pick a currently showing movie (e.g., *The Hunger Games*). The list mirrors the website's Now Showing / Coming Soon pages.
    - Set **Earliest Show Date** to tomorrow and click **Check Matching Shows** to verify your venue/timeslot ranking.
-   - In **Seats & Pay**, enable **Dry-Run Test Mode** (stops right *before* clicking `Pay ৳...`).
-   - Click **Grab Now**. Watch it jump straight to the seat map, pick your preferred seat(s), click **Continue**, select your payment method, tick Terms & Conditions, and highlight the `Pay ৳...` button without initiating payment.
+   - In **Seats & Pay**, optionally enter your **Phone Alarm (ntfy.sh Topic)** and click **Test Alarm**, then enable **Dry-Run Test Mode** (stops right *before* clicking `Pay ৳...`).
+   - Click **Grab Now**. Watch it jump straight to the seat map, pick your preferred seat(s), click **Continue**, select your payment method, tick Terms & Conditions, highlight the `Pay ৳...` button without initiating payment, and fire your dry-run notification.
    - Click **CANCEL AND RELEASE MY SEATS** on the Star Cineplex checkout page when done testing.
 
 ---
@@ -53,7 +66,8 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
    - Confirm **Payment Method** (`Bangla QR` default, or `Cards`).
    - Optionally enter your **Mobile Number** (or leave blank to keep your account's pre-filled number).
    - Optionally set a **Global Max Ticket Price ৳**.
-   - **Uncheck Dry-Run Test Mode** so it clicks `Pay ৳...` and stops there for you to pay.
+   - Optionally enter your **Phone Alarm (ntfy.sh Topic)** and verify it with **Test Alarm**.
+   - **Uncheck Dry-Run Test Mode** so it clicks `Pay ৳...` and alerts you to pay.
 4. Keep Chrome open and signed in on `starcineplex.com`, then click **Arm Drop** (or **Grab Now** shortly before the drop).
 
 ---
@@ -61,8 +75,8 @@ Star Cineplex runs on the Kichole platform, which binds seat locks (`POST /api/s
 ## Buttons & Status
 
 - **Arm Drop** waits until your chosen lead time before the drop, then starts polling. **Grab Now** starts polling immediately.
-- **?** opens the in-popup quick guide.
-- **Reset** clears the current booking state (polling, matched show, seats, payment URL) but keeps all saved preferences (mobile number, seat orientation, position, venues, time slots, payment method, etc.). It does not release seats already held on the website.
+- **?** (top command bar) opens the in-popup quick guide; **?** (beside **Test Alarm**) opens the `ntfy.sh` phone setup guide.
+- **Reset** clears the current booking state (polling, matched show, seats, payment URL) but keeps all saved preferences (mobile number, seat orientation, position, venues, time slots, payment method, `ntfy.sh` topic, etc.). It does not release seats already held on the website.
 - **Stop** halts polling and page automation.
 - **Payment URL / Copy** appear after the extension clicks `Pay ৳...` and the generated payment page (e.g. `/payment/return?txnId=...`) is captured.
 - Toolbar badge: `ARM` (armed), `PLL` (polling), `SEAT`, `WAIT`, `PAY`, `PMT` (payment started), `ERR`.
