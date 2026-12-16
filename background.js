@@ -78,7 +78,7 @@ function updateBadge(status) {
   chrome.action.setBadgeText({ text: b.text });
   chrome.action.setBadgeBackgroundColor({ color: b.bg });
   if (typeof chrome.action.setBadgeTextColor === "function") {
-    chrome.action.setBadgeTextColor({ color: b.fg }).catch(() => {});
+    chrome.action.setBadgeTextColor({ color: b.fg }).catch(() => { });
   }
 }
 
@@ -191,7 +191,7 @@ async function openOrReuseStarCineplexTab(targetUrl) {
       existingTabs.find((t) => t.active) || existingTabs[existingTabs.length - 1];
     await chrome.tabs.update(preferred.id, { url: targetUrl, active: true });
     if (preferred.windowId) {
-      await chrome.windows.update(preferred.windowId, { focused: true }).catch(() => {});
+      await chrome.windows.update(preferred.windowId, { focused: true }).catch(() => { });
     }
     return preferred.id;
   }
@@ -419,6 +419,41 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
+/**
+ * Sends a push alarm via ntfy.sh to the user's configured topic.
+ * Runs fire-and-forget — adds zero delay to the booking flow.
+ */
+async function sendNtfyAlert({
+  title,
+  message,
+  priority = "urgent",
+  tags = "rotating_light,ticket",
+  topicOverride = null
+}) {
+  const config = await getConfig();
+  const rawTopic = (topicOverride ?? config.ntfyTopic ?? "").trim();
+  if (!rawTopic) return { ok: false, error: "No ntfy.sh topic configured" };
+
+  // Strip full URL if user pasted https://ntfy.sh/my-topic
+  const topic = rawTopic.replace(/^https?:\/\/ntfy\.sh\//i, "").replace(/^\/+|\/+$/g, "");
+  if (!topic) return { ok: false, error: "Invalid ntfy.sh topic" };
+
+  const resp = await fetch(`https://ntfy.sh/${encodeURIComponent(topic)}`, {
+    method: "POST",
+    headers: {
+      Title: title || "B2EMO-TKG Alert",
+      Priority: priority,
+      Tags: tags
+    },
+    body: message || "Check Chrome now!"
+  });
+
+  if (!resp.ok) {
+    throw new Error(`ntfy HTTP ${resp.status}`);
+  }
+  return { ok: true };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     try {
@@ -539,7 +574,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             isUpcoming: Boolean(m.isUpcoming),
             releaseDate: m.releaseDate || m.localReleaseDate || ""
           }));
-          await chrome.storage.local.remove("sc_grabber_movies_v1").catch(() => {});
+          await chrome.storage.local.remove("sc_grabber_movies_v1").catch(() => { });
           await chrome.storage.local.set({ [STORAGE_KEYS.MOVIES]: movies });
           sendResponse({ ok: true, movies });
           break;
@@ -592,6 +627,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               title: msg.notifyTitle || "B2EMO-TKG",
               message: msg.message || "Action needed!"
             });
+            sendNtfyAlert({
+              title: msg.notifyTitle || "B2EMO-TKG: Action Needed!",
+              message: msg.message || "Check Chrome immediately!",
+              priority: "urgent",
+              tags: "warning,rotating_light"
+            }).catch(() => { });
           }
           sendResponse({ ok: true });
           break;
@@ -599,6 +640,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
         case "CONTENT_DONE": {
           await chrome.alarms.clear(ALARM_KEEPALIVE);
+          // Capture job BEFORE clearing it — needed for alert details
+          const doneJob = await getActiveJob();
           await setActiveJob(null);
           await setState({
             status: "done",
@@ -614,6 +657,25 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             title: "Seats Locked & Payment Ready!",
             message: msg.message || "Scan Bangla QR / complete payment now!"
           });
+
+          const s = doneJob?.showSummary;
+          const showInfo = s
+            ? [s.venueName, s.date, s.formattedTime, s.format ? `(${s.format})` : null]
+              .filter(Boolean)
+              .join(" · ")
+            : "Star Cineplex";
+          const seatsInfo =
+            Array.isArray(msg.selectedSeats) && msg.selectedSeats.length
+              ? `Seats: ${msg.selectedSeats.join(", ")}. `
+              : "";
+
+          sendNtfyAlert({
+            title: msg.paid ? "B2EMO-TKG: PAY NOW!" : "B2EMO-TKG: Dry-Run Complete",
+            message: `${seatsInfo}${showInfo} — ${msg.message || "Open Chrome and complete payment now!"}`,
+            priority: "urgent",
+            tags: "rotating_light,ticket"
+          }).catch(() => { });
+
           sendResponse({ ok: true });
           break;
         }
@@ -645,6 +707,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await chrome.alarms.create(ALARM_KEEPALIVE, { periodInMinutes: 0.5 });
           scheduleNextPoll(150);
           sendResponse({ ok: true });
+          break;
+        }
+
+        case "TEST_NTFY": {
+          const result = await sendNtfyAlert({
+            title: "B2EMO-TKG Test Alarm",
+            message: "Your phone alarm is connected and ready for the ticket drop!",
+            priority: "urgent",
+            tags: "bell,white_check_mark",
+            topicOverride: msg.topic
+          });
+          sendResponse(result);
           break;
         }
 

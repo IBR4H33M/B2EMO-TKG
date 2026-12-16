@@ -275,17 +275,17 @@ function renderVenues() {
     const chipsHtml =
       selectedSlots.length > 0
         ? selectedSlots
-            .map((slotVal, sIdx) => {
-              const lbl = getSlotDisplayLabel(venue.id, slotVal);
-              return `
+          .map((slotVal, sIdx) => {
+            const lbl = getSlotDisplayLabel(venue.id, slotVal);
+            return `
                 <span class="slot-chip">
                   <span class="slot-chip-num">${sIdx + 1}.</span>
                   <span>${escapeHtml(lbl)}</span>
                   <button type="button" class="slot-chip-remove" data-slot-idx="${sIdx}" title="Remove timeslot">&times;</button>
                 </span>
               `;
-            })
-            .join("")
+          })
+          .join("")
         : `<span class="slot-empty-note">Any available timeslot (auto-fallback)</span>`;
 
     card.innerHTML = `
@@ -494,6 +494,7 @@ function populateForm() {
   $("globalMaxPriceBdt").value = config.globalMaxPriceBdt ? String(config.globalMaxPriceBdt) : "";
   $("dryRun").checked = Boolean(config.dryRun);
   $("soundAlerts").checked = config.soundAlerts !== false;
+  $("ntfyTopic").value = config.ntfyTopic || "";
 
   renderVenues();
 }
@@ -535,6 +536,7 @@ function readFormIntoConfig() {
   config.globalMaxPriceBdt = Number.isFinite(gm) && gm > 0 ? gm : null;
   config.dryRun = $("dryRun").checked;
   config.soundAlerts = $("soundAlerts").checked;
+  config.ntfyTopic = $("ntfyTopic").value.trim();
 }
 
 function scheduleSave() {
@@ -633,7 +635,8 @@ async function init() {
     "mobileNumber",
     "globalMaxPriceBdt",
     "dryRun",
-    "soundAlerts"
+    "soundAlerts",
+    "ntfyTopic"
   ].forEach((id) => {
     const el = $(id);
     el.addEventListener("change", scheduleSave);
@@ -784,6 +787,20 @@ async function init() {
   $("btnHelp").addEventListener("click", () => toggleHelp());
   $("btnCloseHelp").addEventListener("click", () => toggleHelp(false));
   $("btnRecheckAuth").addEventListener("click", () => refreshAuthStatus(true));
+
+  $("btnTestNtfy").addEventListener("click", async () => {
+    const btn = $("btnTestNtfy");
+    const topic = $("ntfyTopic").value.trim();
+    if (!topic) {
+      btn.textContent = "Enter topic first";
+      setTimeout(() => (btn.textContent = "Test Alarm"), 1500);
+      return;
+    }
+    btn.textContent = "Sending...";
+    const res = await chrome.runtime.sendMessage({ type: "TEST_NTFY", topic });
+    btn.textContent = res?.ok ? "Sent!" : "Failed";
+    setTimeout(() => (btn.textContent = "Test Alarm"), 1800);
+  });
 
   $("btnResetDefaults").addEventListener("click", async () => {
     config = structuredClone(DEFAULT_CONFIG);

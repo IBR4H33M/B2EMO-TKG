@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>B2EMO-TKG</title>
   <link rel="stylesheet" href="popup.css" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand">
@@ -26,8 +28,10 @@
         <span id="authUser" class="auth-user"></span>
       </div>
       <div class="auth-actions">
-        <a id="authSignInLink" href="https://starcineplex.com/login" target="_blank" class="auth-signin hidden">Sign In</a>
-        <button id="btnRecheckAuth" class="arrow-btn auth-refresh" type="button" title="Re-check login status">&#8635;</button>
+        <a id="authSignInLink" href="https://starcineplex.com/login" target="_blank" class="auth-signin hidden">Sign
+          In</a>
+        <button id="btnRecheckAuth" class="arrow-btn auth-refresh" type="button"
+          title="Re-check login status">&#8635;</button>
       </div>
     </div>
     <div id="statusBox" class="status-msg">
@@ -39,14 +43,18 @@
       <strong id="countdownVal">--:--:--</strong>
     </div>
     <div id="paymentRow" class="payment-row hidden">
-      <button id="btnPaymentUrl" class="btn btn-primary btn-sm" type="button" title="Open the generated payment page">Payment URL</button>
+      <button id="btnPaymentUrl" class="btn btn-primary btn-sm" type="button"
+        title="Open the generated payment page">Payment URL</button>
       <button id="btnCopyPaymentUrl" class="btn btn-ghost btn-sm" type="button" title="Copy payment URL">Copy</button>
     </div>
     <div class="action-row">
-      <button id="btnArm" class="btn btn-amber" title="Wait until your chosen pre-drop lead time before Scheduled Drop Time, then start polling">Arm Drop</button>
+      <button id="btnArm" class="btn btn-amber"
+        title="Wait until your chosen pre-drop lead time before Scheduled Drop Time, then start polling">Arm
+        Drop</button>
       <button id="btnStartNow" class="btn btn-primary" title="Start polling immediately">Grab Now</button>
       <button id="btnHelp" class="btn btn-help" type="button" title="Quick Help &amp; Setup Guide">?</button>
-      <button id="btnReset" class="btn btn-ghost" type="button" title="Reset current booking state (saved preferences are kept)">Reset</button>
+      <button id="btnReset" class="btn btn-ghost" type="button"
+        title="Reset current booking state (saved preferences are kept)">Reset</button>
       <button id="btnStop" class="btn btn-danger" disabled>Stop</button>
     </div>
 
@@ -59,21 +67,34 @@
         <div class="help-section">
           <strong>Buttons:</strong>
           <ul>
-            <li><strong>Arm Drop:</strong> Waits quietly until your chosen pre-drop lead time before <em>Scheduled Drop Time</em>, then starts polling automatically.</li>
-            <li><strong>Grab Now:</strong> Starts polling immediately right now (great when tickets could drop any second or for live testing).</li>
+            <li><strong>Arm Drop:</strong> Waits quietly until your chosen pre-drop lead time before <em>Scheduled Drop
+                Time</em>, then starts polling automatically.</li>
+            <li><strong>Grab Now:</strong> Starts polling immediately right now (great when tickets could drop any
+              second or for live testing).</li>
             <li><strong>Stop:</strong> Immediately halts polling and cancels active page automation.</li>
           </ul>
         </div>
         <div class="help-section">
           <strong>6-Step Setup Guide:</strong>
           <ol>
-            <li><strong>Sign in first:</strong> Log in to <code>starcineplex.com</code> in Chrome beforehand so seat lock &amp; checkout don't pause on login.</li>
-            <li><strong>Target &amp; Date:</strong> Pick your movie, set <em>Earliest Show Date</em>, and set <em>Scheduled Drop Time</em> (e.g. 12:00 AM).</li>
-            <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>) and pick preferred timeslots from each venue's dropdown (falls back to any open timeslot at that venue if unavailable).</li>
-            <li><strong>Max Ticket Price (৳):</strong> Set <em>Max ৳</em> per venue or <em>Global Max Ticket Price ৳</em> (e.g. <code>900</code>) to skip expensive Royal/VIP halls.</li>
-            <li><strong>Seats, Orientation &amp; Zone:</strong> Pick seat count, orientation (<em>Adjacent</em> or <em>Clustered 2/3 rows</em>), and <em>Position Preference</em> on the 9-zone hall map.</li>
-            <li><strong>Phone &amp; Payment:</strong> Enter your <em>Mobile Number</em> for e-ticket and pick <em>Bangla QR</em> or <em>Cards &amp; more</em>.</li>
-            <li><strong>Practice &amp; Go:</strong> Test safely on a live movie with <em>Dry-Run</em> ON, then uncheck <em>Dry-Run</em> and click <strong>Arm Drop</strong> or <strong>Grab Now</strong>!</li>
+            <li><strong>Sign in first:</strong> Log in to <code>starcineplex.com</code> in Chrome beforehand so seat
+              lock &amp; checkout don't pause on login.</li>
+            <li><strong>Target &amp; Date:</strong> Pick your movie, set <em>Earliest Show Date</em>, and set
+              <em>Scheduled Drop Time</em> (e.g. 12:00 AM).
+            </li>
+            <li><strong>Venues &amp; Times:</strong> Enable &amp; order priority branches (<code>&#9650;/&#9660;</code>)
+              and pick preferred timeslots from each venue's dropdown (falls back to any open timeslot at that venue if
+              unavailable).</li>
+            <li><strong>Max Ticket Price (৳):</strong> Set <em>Max ৳</em> per venue or <em>Global Max Ticket Price
+                ৳</em> (e.g. <code>900</code>) to skip expensive Royal/VIP halls.</li>
+            <li><strong>Seats, Orientation &amp; Zone:</strong> Pick seat count, orientation (<em>Adjacent</em> or
+              <em>Clustered 2/3 rows</em>), and <em>Position Preference</em> on the 9-zone hall map.
+            </li>
+            <li><strong>Phone &amp; Payment:</strong> Enter your <em>Mobile Number</em> for e-ticket and pick <em>Bangla
+                QR</em> or <em>Cards &amp; more</em>.</li>
+            <li><strong>Practice &amp; Go:</strong> Test safely on a live movie with <em>Dry-Run</em> ON, then uncheck
+              <em>Dry-Run</em> and click <strong>Arm Drop</strong> or <strong>Grab Now</strong>!
+            </li>
           </ol>
         </div>
       </div>
@@ -96,7 +117,8 @@
       <select id="movieSelect">
         <option value="644a3bb9-0dca-4b45-87b4-f86c90936dc5">Avengers: Doomsday (Coming Soon · 2026-12-18)</option>
       </select>
-      <div class="hint">Pre-loaded with <strong>Avengers: Doomsday</strong>. Click "Load all movies" to pick any Now Showing or Coming Soon movie.</div>
+      <div class="hint">Pre-loaded with <strong>Avengers: Doomsday</strong>. Click "Load all movies" to pick any Now
+        Showing or Coming Soon movie.</div>
     </div>
 
     <div class="grid-2">
@@ -166,7 +188,8 @@
   <main class="tab-panel" id="tab-venues">
     <div class="venues-toolbar">
       <div class="hint">
-        Priority order: <strong>Earliest Date</strong> &rarr; <strong>Top Venue</strong> &rarr; <strong>Selected Timeslots</strong>.
+        Priority order: <strong>Earliest Date</strong> &rarr; <strong>Top Venue</strong> &rarr; <strong>Selected
+          Timeslots</strong>.
         If selected times aren't available, any open timeslot at that venue is picked automatically as fallback.
       </div>
     </div>
@@ -216,7 +239,8 @@
           <option value="front-left">Front-Left</option>
         </select>
         <div class="hint" style="margin-top:4px;">
-          Fallback: <code>Center &gt; C-R &gt; C-L &gt; C-Back &gt; R-Back &gt; L-Back &gt; C-Front &gt; F-R &gt; F-L</code>
+          Fallback:
+          <code>Center &gt; C-R &gt; C-L &gt; C-Back &gt; R-Back &gt; L-Back &gt; C-Front &gt; F-R &gt; F-L</code>
         </div>
       </div>
 
@@ -230,7 +254,8 @@
             <button type="button" class="zone-cell" data-zone="front-right" title="Front-Right">FR</button>
 
             <button type="button" class="zone-cell" data-zone="center-left" title="Center-Left">CL</button>
-            <button type="button" class="zone-cell zone-center-large active" data-zone="center" title="Center (Large Priority Zone)">CENTER</button>
+            <button type="button" class="zone-cell zone-center-large active" data-zone="center"
+              title="Center (Large Priority Zone)">CENTER</button>
             <button type="button" class="zone-cell" data-zone="center-right" title="Center-Right">CR</button>
 
             <button type="button" class="zone-cell" data-zone="left-back" title="Left-Back">LB</button>
@@ -268,7 +293,8 @@
           <input type="radio" name="paymentMethod" value="banglaqr" checked />
           <span>
             <strong>Bangla QR (Default)</strong>
-            <small>Supports the following MFS apps: bKash, Rocket, EBL Skybanking, IBBL iSmart, BRAC Bank Astha, DBL, Citytouch, CashBaba</small>
+            <small>Supports the following MFS apps: bKash, Rocket, EBL Skybanking, IBBL iSmart, BRAC Bank Astha, DBL,
+              Citytouch, CashBaba</small>
           </span>
         </label>
         <label class="radio-card">
@@ -301,8 +327,19 @@
       <span>Play audio chime on Waiting Room / Turnstile &amp; Payment Ready</span>
     </label>
 
+    <div class="field">
+      <div class="field-head">
+        <label for="ntfyTopic">Phone Alarm (ntfy.sh Topic)</label>
+        <button id="btnTestNtfy" class="link-btn" type="button">Test Alarm</button>
+      </div>
+      <input id="ntfyTopic" type="text" placeholder="e.g. b2emo-tkg-8492x (leave blank to disable)" />
+      <div class="hint">Sends an urgent push alert to the <strong>ntfy</strong> phone app when payment is ready or
+        verification pauses the grabber.</div>
+    </div>
+
     <div class="callout">
-      <strong>Tip:</strong> Sign in to <a href="https://starcineplex.com" target="_blank">starcineplex.com</a> before midnight so seat locking &amp; checkout never pause for login.
+      <strong>Tip:</strong> Sign in to <a href="https://starcineplex.com" target="_blank">starcineplex.com</a> before
+      midnight so seat locking &amp; checkout never pause for login.
     </div>
   </main>
 
@@ -313,4 +350,5 @@
 
   <script type="module" src="popup.js"></script>
 </body>
+
 </html>

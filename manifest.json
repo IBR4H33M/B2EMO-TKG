@@ -11,7 +11,8 @@
   ],
   "host_permissions": [
     "https://starcineplex.com/*",
-    "https://api.kichole.com/*"
+    "https://api.kichole.com/*",
+    "https://ntfy.sh/*"
   ],
   "background": {
     "service_worker": "background.js",
