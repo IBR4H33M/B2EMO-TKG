@@ -802,6 +802,17 @@ async function init() {
     setTimeout(() => (btn.textContent = "Test Alarm"), 1800);
   });
 
+  // --- ADD THIS BLOCK HERE ---
+  const toggleNtfyHelp = (forceOpen) => {
+    const box = $("ntfyHelpBox");
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : box.classList.contains("hidden");
+    box.classList.toggle("hidden", !willOpen);
+  };
+
+  $("btnNtfyHelp").addEventListener("click", () => toggleNtfyHelp());
+  $("btnCloseNtfyHelp").addEventListener("click", () => toggleNtfyHelp(false));
+  // ---------------------------
+
   $("btnResetDefaults").addEventListener("click", async () => {
     config = structuredClone(DEFAULT_CONFIG);
     await chrome.runtime.sendMessage({ type: "SAVE_CONFIG", config });
